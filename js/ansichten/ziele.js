@@ -1,0 +1,58 @@
+import { html, useState } from "../preact.js";
+import { setzeWochenziel, sichereZiel } from "../aktionen.js";
+import { setzeUi, zeigeAnsicht } from "../store.js";
+import { wochenKey } from "../logik/datum.js";
+import { BEREICHE, zielLage, zieleSortiert } from "../logik/lage.js";
+import { Balken, Kaestchen, formatZahl, zahlAusText } from "../teile/teile.js";
+
+// Die große Zahl. Bei "selbst eintragen" wird sie beim Antippen zum Feld.
+function Stand({ ziel, wert }) {
+  const [text, setText] = useState(null);
+  const sichere = (e) => {
+    e.preventDefault();
+    const neu = zahlAusText(text ?? "");
+    if (neu != null && neu !== wert) sichereZiel(ziel.id, { aktuell: neu });
+    setText(null);
+  };
+  const von = html`<span>von ${formatZahl(ziel.ziel)} ${ziel.einheit}</span>`;
+  if (text != null) return html`<form class="stand" onSubmit=${sichere}><input class="zahlfeld" inputmode="decimal" aria-label=${ziel.einheit} value=${text} ref=${(el) => el && document.activeElement !== el && el.focus()}
+    onInput=${(e) => setText(e.target.value)} onBlur=${sichere} />${von}</form>`;
+  return ziel.zaehlweise === "aufgaben" ? html`<div class="stand"><b>${formatZahl(wert)}</b>${von}</div>`
+    : html`<button type="button" class="stand" aria-label=${`${formatZahl(wert)} ${ziel.einheit}, ändern`} onClick=${() => setText(formatZahl(wert))}><b>${formatZahl(wert)}</b>${von}</button>`;
+}
+
+function Wochenziel({ ziel, woche, eintrag }) {
+  const [text, setText] = useState(null);
+  const sichere = (e) => { e.preventDefault(); if (text != null) setzeWochenziel(woche, ziel.id, { text: text.trim() }); setText(null); };
+  return html`<div class="diese"><span>Diese Woche</span><form onSubmit=${sichere}>
+    ${eintrag && text == null && html`<${Kaestchen} an=${eintrag.erledigt} name=${eintrag.text} tu=${() => setzeWochenziel(woche, ziel.id, { erledigt: !eintrag.erledigt })} />`}
+    ${eintrag && text == null ? html`<button type="button" class=${eintrag.erledigt ? "durch" : ""} onClick=${() => setText(eintrag.text)}>${eintrag.text}</button>`
+      : html`<input class="feld" maxlength="120" autocomplete="off" placeholder="Was schaffst du dafür?" aria-label=${`Diese Woche für ${ziel.titel}`} value=${text ?? ""} ref=${(el) => el && eintrag && document.activeElement !== el && el.focus()}
+        onInput=${(e) => setText(e.target.value)} onBlur=${sichere} />`}
+  </form></div>`;
+}
+
+export function Ziele({ daten, heute }) {
+  const ziele = zieleSortiert(Object.values(daten.ziele));
+  const wochen = Object.values(daten.wochen);
+  const woche = wochenKey(heute);
+  const platz = BEREICHE.some((b) => ziele.filter((z) => z.bereich === b).length < 2);
+  return html`<section class="ziele" aria-label="Ziele">
+    <h1 class="titel">2027</h1>
+    <ul>${ziele.map((z) => {
+      const l = zielLage(z, wochen, heute);
+      return html`<li key=${z.id}>
+        <${Stand} ziel=${z} wert=${l.ist} />
+        <div class="mitte">
+          <button type="button" class="zieltitel" onClick=${() => setzeUi({ ziel: z.id })}>${z.titel}</button>
+          ${z.warum && html`<p>${z.warum}</p>`}
+          <${Balken} anteil=${l.anteil} soll=${l.sollAnteil} />
+          <p class="meta">Soll heute ${formatZahl(l.soll)}. ${l.etappe.name} ${formatZahl(l.etappe.wert)} bis ${l.etappe.bis}</p>
+        </div>
+        <${Wochenziel} ziel=${z} woche=${woche} eintrag=${daten.wochen[woche]?.ziele?.find((x) => x.zielId === z.id)} />
+      </li>`;
+    })}</ul>
+    <div class="fuss">${platz && html`<button type="button" class="leise" onClick=${() => setzeUi({ ziel: "neu" })}>+ Ziel</button>`}
+      <button type="button" class="leise" onClick=${() => zeigeAnsicht("mehr")}>Einstellungen</button></div>
+  </section>`;
+}

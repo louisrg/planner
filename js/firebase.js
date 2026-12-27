@@ -2,10 +2,9 @@
 // Die Projektangaben sind keine Geheimnisse. Den Schutz geben die Regeln der
 // Datenbank (jeder liest nur seine eigenen Daten) und die Anmeldung.
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js";
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword }
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut }
   from "https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js";
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc }
-  from "https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js";
+import * as fs from "https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js";
 
 const PROJEKT = {
   apiKey: "AIzaSyCK2KpqZbRxmlnjnWcXx-Bruf_wx4YJznw",
@@ -16,18 +15,20 @@ const PROJEKT = {
   appId: "1:993133057122:web:73d87ec460cdeb7daaad3b",
 };
 
-export const eingerichtet = PROJEKT !== null;
-
-const app = eingerichtet ? initializeApp(PROJEKT) : null;
-const auth = app && getAuth(app);
-const db = app && initializeFirestore(app, {
-  localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+const app = initializeApp(PROJEKT);
+const auth = getAuth(app);
+const db = fs.initializeFirestore(app, {
+  // Zeigt beim Öffnen sofort den zuletzt gesehenen Stand und hält Änderungen ohne Netz fest.
+  localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }),
 });
+export const verbindung = { fs, db };
 
 // Meldet die Kennung des angemeldeten Nutzers oder null.
 export function beobachteAnmeldung(melde) {
   return onAuthStateChanged(auth, (nutzer) => melde(nutzer ? nutzer.uid : null));
 }
+
+export const meldeAb = () => signOut(auth);
 
 const FEHLER = {
   "auth/too-many-requests": "Zu viele Versuche. Warte ein paar Minuten.",
@@ -44,6 +45,3 @@ export async function meldeAn(email, passwort) {
     return FEHLER[e?.code] || "E-Mail oder Passwort stimmt nicht.";
   }
 }
-
-// Pfad unterhalb des eigenen Bereichs, zum Beispiel "planner/profil".
-export const dokument = (uid, pfad) => doc(db, `users/${uid}/${pfad}`);

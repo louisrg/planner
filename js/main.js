@@ -1,131 +1,92 @@
-// Phase 0: Probe. Prüft Anmeldung, Schrift und den synchronen Speicher.
-// Wird ab Phase 2 durch die echte App ersetzt.
-import { html, render, useState, useEffect, useRef }
-  from "https://cdn.jsdelivr.net/npm/htm@3.1.1/preact/standalone.module.js";
-import { onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js";
-import { eingerichtet, beobachteAnmeldung, meldeAn, dokument } from "./firebase.js";
+// Start, Anmeldung und die Wahl der Ansicht.
+import { html, render, useEffect, useState } from "./preact.js";
+import { LOKAL } from "./umgebung.js";
+import { useJetzt } from "./uhr.js";
+import { halteAn, pruefeFenster, setzeUi, sperre, starte, useStore, warteAufDaten, zeigeAnsicht } from "./store.js";
+import { schliesseEntwurf } from "./aktionen.js";
+import { firestoreSpeicher, lokalerSpeicher } from "./speicher.js";
+import { datumKey, formatLang } from "./logik/datum.js";
+import { aufgabenDesTages, probleme } from "./logik/kalender.js";
+import { Anmeldung } from "./ansichten/anmeldung.js";
+import { Heute } from "./ansichten/heute.js";
+import { Kalender } from "./ansichten/kalender.js";
+import { Ziele } from "./ansichten/ziele.js";
+import { Mehr } from "./ansichten/mehr.js";
+import { Bearbeiten } from "./ablaeufe/bearbeiten.js";
+import { Einrichtung } from "./ablaeufe/einrichtung.js";
+import { KeinBock, Timer } from "./ablaeufe/timer.js";
+import { ZielBearbeiten } from "./ablaeufe/ziel.js";
 
-const WARTET = { art: "wartet", text: "lädt" };
+const SCHMAL = matchMedia("(max-width: 759px)");
+const TABS = [["heute", "Heute"], ["kalender", "Kalender"], ["ziele", "Ziele"]];
+const SEITEN = { heute: Heute, kalender: Kalender, ziele: Ziele, mehr: Mehr };
 
-// Lädt Archivo und vergleicht zwei Breiten. Ohne Breiten-Achse wären beide gleich.
-async function pruefeSchrift() {
-  await document.fonts.load('700 32px "Archivo"');
-  if (![...document.fonts].some((f) => f.family.replace(/"/g, "") === "Archivo" && f.status === "loaded")) {
-    return { art: "fehlt", text: "nicht geladen" };
-  }
-  const breite = (stretch) => {
-    const el = document.createElement("span");
-    el.textContent = "Mi, 17. März 2027";
-    el.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;font:700 100px Archivo;font-stretch:${stretch}`;
-    document.body.append(el);
-    const w = el.getBoundingClientRect().width;
-    el.remove();
-    return w;
-  };
-  return breite("72%") < breite("100%") * 0.95
-    ? { art: "ok", text: "in Ordnung" }
-    : { art: "fehlt", text: "ohne schmale Breite" };
-}
-
-function Zeile({ name, stand }) {
-  return html`<li><span>${name}</span><span class=${stand.art}>${stand.text}</span></li>`;
-}
-
-function Anmeldung() {
-  const [meldung, setMeldung] = useState("");
-  const [laeuft, setLaeuft] = useState(false);
-
-  async function absenden(e) {
-    e.preventDefault();
-    if (laeuft) return;
-    const f = new FormData(e.currentTarget);
-    setLaeuft(true);
-    setMeldung("");
-    const fehler = await meldeAn(String(f.get("email")).trim(), String(f.get("passwort")));
-    setLaeuft(false);
-    if (fehler) setMeldung(fehler);
-  }
-
-  return html`<main class="probe">
-    <h1 class="titel">Life Planner 2027</h1>
-    <form class="anmeldung" onSubmit=${absenden}>
-      <label>E-Mail
-        <input name="email" type="email" autocomplete="username" autocapitalize="none" required />
-      </label>
-      <label>Passwort
-        <input name="passwort" type="password" autocomplete="current-password" required />
-      </label>
-      <button class="knopf" type="submit" disabled=${laeuft}>Anmelden</button>
-      <p class="meldung" role="alert">${meldung}</p>
-    </form>
-  </main>`;
-}
-
-function Probe({ uid }) {
-  const [schrift, setSchrift] = useState(WARTET);
-  const [speicher, setSpeicher] = useState(WARTET);
-  const [zahl, setZahl] = useState(null);      // null: noch kein bestätigter Stand
-  const [meldung, setMeldung] = useState("");
-  const stand = useRef(null);                  // letzter bekannter Wert, auch vor der Anzeige
-
+function useSchmal() {
+  const [schmal, setSchmal] = useState(SCHMAL.matches);
   useEffect(() => {
-    pruefeSchrift().then(setSchrift, () => setSchrift({ art: "fehlt", text: "nicht geladen" }));
+    const neu = () => setSchmal(SCHMAL.matches);
+    SCHMAL.addEventListener("change", neu);
+    return () => SCHMAL.removeEventListener("change", neu);
   }, []);
+  return schmal;
+}
 
-  useEffect(() => {
-    const frist = setTimeout(() => setSpeicher({ art: "fehlt", text: "antwortet nicht" }), 10000);
-    const beenden = onSnapshot(dokument(uid, "planner/probe"), { includeMetadataChanges: true }, (snap) => {
-      if (snap.metadata.fromCache) {
-        // Vor dem ersten bestätigten Stand zählt der Zwischenspeicher nicht.
-        if (stand.current !== null) setSpeicher({ art: "wartet", text: "ohne Netz" });
-      } else {
-        clearTimeout(frist);
-        stand.current ??= 0;
-        setSpeicher(snap.metadata.hasPendingWrites
-          ? { art: "wartet", text: "speichert" }
-          : { art: "ok", text: "verbunden" });
-      }
-      if (stand.current === null) return;
-      stand.current = snap.exists() ? Number(snap.data().zahl) || 0 : 0;
-      setZahl(stand.current);
-    }, (e) => {
-      clearTimeout(frist);
-      stand.current = null;
-      setSpeicher({ art: "fehlt", text: `Fehler: ${e.code}` });
+// Höchstens eine Zeile über der Seite. Nicht gespeichert wiegt am schwersten.
+function Lage({ zustand }) {
+  if (zustand.fehler) return html`<button class="lage alarm" type="button" role="alert" onClick=${zustand.fehler.nochmal}>Nicht gespeichert. Nochmal versuchen</button>`;
+  if (zustand.gesperrt || zustand.verzoegert) return html`<p class="lage" role="status">Daten gerade nicht erreichbar. Die Anzeige kann veraltet sein.</p>`;
+  return zustand.laedtNoch && html`<p class="lage" role="status">Daten laden noch.</p>`;
+}
+
+function App({ anmeldung, abmelden }) {
+  const daten = useStore((z) => z);
+  const zeit = useJetzt();
+  const schmal = useSchmal();
+  const heute = datumKey(zeit);
+  const jetztMin = zeit.getHours() * 60 + zeit.getMinutes();
+  const { ansicht, entwurf, gezeigterTag, keinBock, ziel } = daten.ui;
+  useEffect(pruefeFenster, [heute, gezeigterTag, daten.bereit]);
+  useEffect(() => { document.querySelector("main")?.scrollTo(0, 0); }, [ansicht, ziel]);
+
+  const rahmen = (inhalt, tabs = false) => html`<div class=${`huelle ${schmal ? "schmal" : "weit"}`}>
+    ${tabs && !schmal && tabs}<main key=${ansicht}><${Lage} zustand=${daten} />${inhalt}</main>${tabs && schmal && tabs}
+    ${tabs && entwurf && html`${schmal && html`<div class="schleier" onClick=${schliesseEntwurf} />`}<${Bearbeiten} key=${entwurf.id} e=${entwurf} daten=${daten} schmal=${schmal} />`}
+  </div>`;
+
+  if (anmeldung) return rahmen(html`<${Anmeldung} melde=${anmeldung} />`);
+  // Ohne bestätigten Stand steht nur das Datum da. Die Einrichtung kommt erst, wenn sicher nichts da ist.
+  if (!daten.profil?.eingerichtet) return rahmen(daten.bereit ? html`<${Einrichtung} />` : html`<h1 class="titel">${formatLang(heute)}</h1>`);
+  if (daten.timer?.laeuft && daten.aufgaben[daten.timer.aufgabeId]) return rahmen(html`<${Timer} key=${daten.timer.gestartetAm} daten=${daten} />`);
+  if (keinBock) return rahmen(html`<${KeinBock} id=${keinBock} daten=${daten} />`);
+  if (ziel) return rahmen(html`<${ZielBearbeiten} key=${ziel} id=${ziel} daten=${daten} />`);
+
+  const jetztId = aufgabenDesTages(heute, daten.aufgaben).find((a) => a.status === "offen")?.id;
+  const klemmt = probleme({ heute, jetztMin, daten }).length;
+  const Seite = SEITEN[ansicht];
+  return rahmen(html`<${Seite} ...${{ daten, schmal, heute, jetztMin, jetztId, klemmt, abmelden }} />`, html`<nav class="nav">
+    ${TABS.map(([k, wort]) => html`<button type="button" key=${k} aria-current=${k === ansicht ? "page" : null} onClick=${() => { schliesseEntwurf(); setzeUi({ gezeigterTag: null }); zeigeAnsicht(k); }}>${wort}</button>`)}</nav>`);
+}
+
+const wurzel = document.getElementById("app");
+const zeichne = (anmeldung = null, abmelden = null) => render(html`<${App} anmeldung=${anmeldung} abmelden=${abmelden} />`, wurzel);
+
+zeichne();
+if (LOKAL) {
+  const speicher = lokalerSpeicher();
+  const { bereiteVor } = await import("../../dev/dev.js");
+  bereiteVor(speicher);
+  starte(speicher);
+} else {
+  warteAufDaten();
+  try {
+    const { beobachteAnmeldung, meldeAb, meldeAn, verbindung } = await import("./firebase.js");
+    beobachteAnmeldung((uid) => {
+      if (uid) starte(firestoreSpeicher(verbindung, uid));
+      else halteAn();
+      zeichne(uid ? null : meldeAn, meldeAb);
     });
-    return () => { clearTimeout(frist); beenden(); };
-  }, [uid]);
-
-  function zaehlen() {
-    if (stand.current === null) return setMeldung("Daten laden noch.");
-    setMeldung("");
-    stand.current += 1;
-    setDoc(dokument(uid, "planner/probe"), { zahl: stand.current })
-      .catch((e) => setMeldung(`Nicht gespeichert (${e?.code || "unbekannt"}).`));
+  } catch (e) {
+    console.error("Firebase:", e);
+    sperre();
   }
-
-  return html`<main class="probe">
-    <h1 class="titel">Probe</h1>
-    <p class="erklaerung">Öffne diese Seite auf MacBook und iPhone. Tippe auf einem Gerät. Die Zahl muss sich auch auf dem anderen ändern.</p>
-    <p class="zahl" aria-live="polite">${zahl ?? "–"}</p>
-    <button class="knopf" type="button" onClick=${zaehlen}>Zählen</button>
-    <p class="meldung" aria-live="polite">${meldung}</p>
-    <ul class="status">
-      <${Zeile} name="Technik" stand=${{ art: "ok", text: "in Ordnung" }} />
-      <${Zeile} name="Schrift" stand=${schrift} />
-      <${Zeile} name="Speicher" stand=${speicher} />
-    </ul>
-  </main>`;
 }
-
-function App() {
-  const [uid, setUid] = useState(undefined);   // undefined: noch nicht bekannt
-  useEffect(() => {
-    if (eingerichtet) return beobachteAnmeldung(setUid);
-    setUid(null);
-  }, []);
-  if (uid === undefined) return null;
-  return uid ? html`<${Probe} uid=${uid} />` : html`<${Anmeldung} />`;
-}
-
-render(html`<${App} />`, document.getElementById("app"));

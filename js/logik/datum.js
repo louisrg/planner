@@ -88,3 +88,28 @@ export function minAusUhr(uhr) {
   const [h, m] = uhr.split(":").map(Number);
   return h * 60 + m;
 }
+
+// "15.–21. März", über den Monatswechsel "29. März–4. April"
+export function formatSpanne(woche) {
+  const tage = tageDerWoche(woche);
+  const [a, b] = [ausKey(tage[0]), ausKey(tage[6])];
+  const von = a.getMonth() === b.getMonth() ? `${a.getDate()}.` : `${a.getDate()}. ${MONATE[a.getMonth()]}`;
+  return `${von}–${b.getDate()}. ${MONATE[b.getMonth()]}`;
+}
+
+export const wochenNummer = (woche) => Number(woche.split("-W")[1]);
+
+const TAGE_LANG = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
+export function formatLang(key) {
+  const d = ausKey(key);
+  return `${TAGE_LANG[d.getDay()]}, ${d.getDate()}. ${MONATE[d.getMonth()]}`;
+}
+
+// "3:40", "3,5" und "3" sind Stunden, ganze Zahlen über 24 Minuten. Sonst null.
+export function dauerAusText(text) {
+  const t = text.trim().replace(",", ".");
+  const uhr = /^(\d{1,2}):([0-5]\d)$/.exec(t);
+  const min = uhr ? Number(uhr[1]) * 60 + Number(uhr[2])
+    : /^\d+(\.\d+)?$/.test(t) ? (Number(t) > 24 && Number.isInteger(Number(t)) ? Number(t) : Math.round(Number(t) * 60)) : null;
+  return min != null && min <= 1440 ? min : null;
+}

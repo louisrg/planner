@@ -1,9 +1,5 @@
 // Die Regeln aus plan/1-produkt.md (1.9) als reine Funktionen: keine Uhr, kein Speicher, kein DOM.
-import { minAusUhr, tageDerWoche, tageZwischen, wochentag } from "./datum.js";
-
-export const MAX_AUFGABEN = 3;
-const PAUSE_MIN = 10;
-const PUFFER_MIN = 10;
+import { tageDerWoche, tageZwischen, wochentag } from "./datum.js";
 
 // ---------- Zeit eines Tages ----------
 
@@ -16,54 +12,15 @@ export function verfuegbar(datum, profil, wochenDok) {
   return wochenDok?.zeit?.[datum] ?? zeitfenster(datum, profil, wochenDok).min;
 }
 
-export function startzeit(datum, profil, wochenDok, tagDok) {
-  return minAusUhr(tagDok?.start ?? zeitfenster(datum, profil, wochenDok).start);
-}
-
 export function fokusMin(tagDok) {
   const summe = (tagDok?.sitzungen ?? []).reduce((s, x) => s + x.min * x.faktor, 0);
   return Math.round(summe);
-}
-
-export function restzeitHeute({ verfuegbarMin, fokusHeuteMin, startMin, schlussMin, jetztMin }) {
-  return Math.max(0, Math.min(verfuegbarMin - fokusHeuteMin, schlussMin - Math.max(jetztMin, startMin)));
 }
 
 // ---------- Aufgaben ----------
 
 export function restAufgabe(aufgabe) {
   return Math.ceil(Math.max(aufgabe.dauerMin - aufgabe.fokusMin, 10) / 5) * 5;
-}
-
-export function fertigUm({ jetztMin, startMin, reste }) {
-  const arbeit = reste.reduce((s, r) => s + r, 0);
-  return Math.max(jetztMin, startMin) + arbeit + PAUSE_MIN * Math.max(0, reste.length - 1);
-}
-
-export function tagGeplant(datum, aufgaben) {
-  return aufgaben
-    .filter((a) => a.datum === datum && a.status !== "gestrichen")
-    .reduce((s, a) => s + a.dauerMin, 0);
-}
-
-// tage und aufgaben wie bei planeNeu (planung.js): nur offene Aufgaben, Tage ab heute.
-export function zeitproblem({ heute, tage, aufgaben }) {
-  const ueberfaellig = aufgaben.filter((a) => a.datum && a.datum < heute).length;
-  if (ueberfaellig) return { art: "ueberfaellig", anzahl: ueberfaellig };
-
-  const nachFrist = aufgaben.filter((a) => a.bis && (a.bis < heute || (a.datum && a.datum > a.bis))).length;
-  if (nachFrist) return { art: "frist", anzahl: nachFrist };
-
-  for (const tag of tage) {
-    const amTag = aufgaben.filter((a) => a.datum === tag.datum);
-    const bedarfMin = amTag.reduce((s, a) => s + a.restMin, 0);
-    if (tag.datum === heute) {
-      if (bedarfMin > tag.restMin + PUFFER_MIN) return { art: "heute", bedarfMin, zeitMin: tag.restMin };
-    } else if (amTag.length > MAX_AUFGABEN || bedarfMin > tag.restMin) {
-      return { art: "woche", datum: tag.datum };
-    }
-  }
-  return null;
 }
 
 // ---------- Ziele ----------
