@@ -1,12 +1,14 @@
 import { html, useState } from "../preact.js";
+import { zeige } from "../aktionen-mehr.js";
 import { setzeWochenziel, sichereZiel } from "../aktionen.js";
 import { setzeUi, zeigeAnsicht } from "../store.js";
 import { wochenKey } from "../logik/datum.js";
-import { BEREICHE, zielLage, zieleSortiert } from "../logik/lage.js";
+import { BEREICHE, aktiveZiele, zielLage } from "../logik/lage.js";
+import { HOECHSTENS } from "../logik/gewohnheit.js";
 import { Balken, Kaestchen, formatZahl, zahlAusText } from "../teile/teile.js";
 
 // Die große Zahl. Bei "selbst eintragen" wird sie beim Antippen zum Feld.
-function Stand({ ziel, wert }) {
+export function Stand({ ziel, wert }) {
   const [text, setText] = useState(null);
   const sichere = (e) => {
     e.preventDefault();
@@ -33,7 +35,8 @@ function Wochenziel({ ziel, woche, eintrag }) {
 }
 
 export function Ziele({ daten, heute }) {
-  const ziele = zieleSortiert(Object.values(daten.ziele));
+  const ziele = aktiveZiele(daten.ziele);
+  const ruhende = Object.values(daten.ziele).filter((z) => z.ruht);
   const wochen = Object.values(daten.wochen);
   const woche = wochenKey(heute);
   const platz = BEREICHE.some((b) => ziele.filter((z) => z.bereich === b).length < 2);
@@ -52,7 +55,9 @@ export function Ziele({ daten, heute }) {
         <${Wochenziel} ziel=${z} woche=${woche} eintrag=${daten.wochen[woche]?.ziele?.find((x) => x.zielId === z.id)} />
       </li>`;
     })}</ul>
-    <div class="fuss">${platz && html`<button type="button" class="leise" onClick=${() => setzeUi({ ziel: "neu" })}>+ Ziel</button>`}
+    ${ruhende.map((z) => html`<button type="button" class="leise ruht" key=${z.id} onClick=${() => setzeUi({ ziel: z.id })}>${z.titel} ruht</button>`)}
+    <div class="fuss">${platz && html`<button type="button" class="leise" onClick=${() => setzeUi({ zielform: "neu" })}>+ Ziel</button>`}
+      ${Object.keys(daten.gewohnheiten).length < HOECHSTENS && html`<button type="button" class="leise" onClick=${() => zeige({ art: "gewohnheit", id: "neu" })}>+ Gewohnheit</button>`}
       <button type="button" class="leise" onClick=${() => zeigeAnsicht("mehr")}>Einstellungen</button></div>
   </section>`;
 }

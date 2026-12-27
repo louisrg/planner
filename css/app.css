@@ -26,7 +26,7 @@ main > section { flex: 1 0 auto; }
 .weit .nav button[aria-current] { box-shadow: inset 0 -2px var(--tinte); }
 @media (hover: hover) { .nav button:hover, .leise:hover { color: var(--tinte); } }
 .schmal .nav { border-top: 1px solid var(--linie); padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
-.schmal .nav button { flex: 1; text-align: center; height: 56px; }
+.schmal .nav button { flex: 1 1 auto; text-align: center; height: 56px; font-size: 15px; font-stretch: 88%; }
 .schmal .nav button[aria-current] { box-shadow: inset 0 2px var(--tinte); }
 .schmal .nav button:focus-visible { outline-offset: -4px; }
 
@@ -190,6 +190,89 @@ main > .ablauf { max-width: 600px; padding-top: 32px; }
 .timer.links { align-items: flex-start; text-align: left; max-width: 900px; }
 .wobei { font-size: 22px; font-weight: 600; } .restzeit { font-size: clamp(110px, 26vw, 280px); line-height: 1.1; font-variant-numeric: tabular-nums; }
 .timer .frage { margin-top: 16px; } .timer .handlung { justify-content: center; } .timer.links .handlung { justify-content: flex-start; }
+
+/* ---------- Geführte Abläufe ---------- */
+.ablaufkopf { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; margin-bottom: 16px; }
+.schritt { animation: schritt 160ms ease-out; }
+@keyframes schritt { from { opacity: 0; transform: translateX(8px); } }
+@media (prefers-reduced-motion: reduce) { .schritt { animation: none; } }
+.feld.lang { height: auto; min-height: 44px; margin-top: 24px; padding: 8px 0; font-size: 20px; resize: none; overflow: hidden; }
+.feld.zeile { margin-top: 12px; }
+.abstand { margin-top: 20px; }
+.zitat { margin-top: 20px; padding-left: 16px; border-left: 2px solid var(--linie); color: var(--grau); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ablauf .zahlzeile { display: grid; grid-template-columns: minmax(0, 1fr) 96px minmax(56px, auto); gap: 16px; align-items: center; margin-top: 12px; font-size: 17px; }
+.zahlzeile .feld { text-align: right; font-size: 22px; font-variant-numeric: tabular-nums; } .zahlzeile span:first-child { color: var(--tinte); }
+.zahlen { margin: 24px 0 0; }
+.zahlen div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--linie); }
+.zahlen dt { min-width: 0; overflow-wrap: anywhere; } .zahlen dd { margin: 0; color: var(--grau); text-align: right; }
+.zahlen b { font-size: 28px; line-height: 1; font-stretch: var(--anzeige-breite); color: var(--tinte); font-variant-numeric: tabular-nums; }
+.wahlliste { margin-top: 24px; } .wahlliste li { padding: 16px 0; border-top: 1px solid var(--linie); }
+.wahlliste li > span:first-child { font-weight: 600; } .wahlliste .chips { margin-top: 12px; } small { font-size: 13px; font-weight: 400; color: var(--grau); }
+.auswahl { margin-top: 24px; }
+.auswahl button { display: flex; justify-content: space-between; align-items: center; gap: 16px; width: 100%; min-height: 52px; padding: 8px 0; border-top: 1px solid var(--linie); font-weight: 600; overflow-wrap: anywhere; }
+.auswahl button[aria-pressed="true"] { background: var(--tinte); color: var(--papier); padding-inline: 12px; border-radius: 6px; } .auswahl [aria-pressed="true"] small { color: inherit; }
+.noten { margin-top: 24px; } .ablauf .noten label { display: grid; grid-template-columns: 150px minmax(0, 1fr) 32px; gap: 16px; align-items: center; min-height: 48px; margin: 0; font-size: 17px; color: var(--tinte); }
+.noten input { width: 100%; accent-color: var(--tinte); } .noten b { text-align: right; font-variant-numeric: tabular-nums; }
+.antworten { margin-top: 24px; } .antworten li { padding: 12px 0; border-top: 1px solid var(--linie); } .antworten p { color: var(--grau); overflow-wrap: anywhere; }
+.teile { list-style: none; margin: 24px 0 0; padding: 0; }
+.teile button { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 56px; padding: 8px 0; border-top: 1px solid var(--linie); font-weight: 600; overflow-wrap: anywhere; }
+.lesen { margin: 24px 0 0; } .lesen div { padding: 16px 0; border-top: 1px solid var(--linie); } .lesen dt { font-size: 15px; color: var(--grau); }
+.lesen dd { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.nachtrag { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 12px; }
+.nachtrag button { display: grid; place-items: center; height: 44px; border: 1px solid var(--linie); border-radius: 6px; font-size: 13px; color: var(--grau); }
+.nachtrag .an { background: var(--tinte); border-color: var(--tinte); color: var(--papier); } .nachtrag .eis { border-color: var(--tinte); color: var(--tinte); }
+.nachtrag .frei, .nachtrag :disabled { border-color: transparent; opacity: 0.6; } .nachtrag .ist-heute { box-shadow: 0 0 0 2px var(--papier), 0 0 0 3px var(--tinte); }
+
+/* ---------- Gewohnheiten auf Heute ---------- */
+.dazureihe { display: flex; gap: 24px; }
+.gewohnheiten { width: 100%; max-width: 560px; margin-top: 24px; border-top: 1px solid var(--linie); padding-top: 8px; }
+.gewohnheiten li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; column-gap: 12px; align-items: center; min-height: 48px; }
+.gewohnheiten .fertig .was { color: var(--grau); } .streak { font-size: 15px; color: var(--grau); font-variant-numeric: tabular-nums; } .streak b { color: var(--tinte); }
+
+/* ---------- Zielseite ---------- */
+.zielseite .titel { font-size: 44px; margin-top: 8px; overflow-wrap: anywhere; } .zielseite > .unter { margin-top: 12px; max-width: 700px; }
+.zweispaltig { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px clamp(40px, 7vw, 96px); margin-top: 40px; }
+.zielseite .balken { margin: 24px 0 12px; } .chips.quartale { margin-top: 32px; }
+.quartalszahl b { font-size: 28px; font-stretch: var(--anzeige-breite); }
+.danach.steine { margin-top: 12px; max-width: none; } .danach.steine li { grid-template-columns: 22px minmax(0, 1fr) auto; }
+.steine .was { display: flex; align-items: center; } .was.breit { grid-column: 2 / -1; }
+.wort { font-size: 15px; color: var(--grau); } .wort:not(:first-child) { margin-top: 32px; }
+.schmal .zielseite .titel { font-size: 36px; } .schmal .zweispaltig { grid-template-columns: minmax(0, 1fr); margin-top: 28px; }
+.ruht { display: block; }
+
+/* ---------- Rückblick ---------- */
+.rueckblick ul { max-width: 760px; } .dran { margin-top: 32px; }
+.dran li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 24px 0; border-top: 1px solid var(--linie); }
+.dran b { font-size: 22px; } .dran p { color: var(--grau); } .dran .handlung { margin: 0; }
+.fertige { border-top: 2px solid var(--tinte); }
+.fertige button { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 16px; width: 100%; min-height: 52px; align-items: center; border-bottom: 1px solid var(--linie); }
+.fertige span { color: var(--grau); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- Verlauf ---------- */
+.verlauf > .chips { margin-top: 24px; }
+.diagramm { margin-top: 32px; touch-action: pan-y; cursor: pointer; } .diagramm .wort { margin: 16px 0 4px; }
+.reihe-balken { display: flex; align-items: flex-end; height: clamp(120px, 24vh, 220px); border-bottom: 1px solid var(--grau); }
+.reihe-balken span { position: relative; flex: 1 1 0; height: 100%; display: flex; align-items: flex-end; padding: 0 1px; }
+.reihe-balken i { display: block; width: 100%; max-width: 20px; margin: 0 auto; background: var(--grau); border-radius: 2px 2px 0 0; }
+.reihe-balken .gewaehlt { background: var(--flaeche); } .reihe-balken .gewaehlt i { background: var(--tinte); } .reihe-balken .laufend i { background: var(--marker); }
+.reihe-balken u { position: absolute; left: 1px; right: 1px; height: 2px; background: var(--tinte); opacity: 0.35; }
+.monate { display: flex; } .monate span { flex: 1 1 0; width: 0; padding-top: 6px; font-size: 13px; color: var(--grau); white-space: nowrap; overflow: visible; }
+.gewaehlte { margin-top: 24px; max-width: 600px; }
+.jahresgitter { margin-top: 32px; } .jahresgitter p span { color: var(--grau); }
+.kaestel { display: grid; margin-top: 12px; } .kaestel div { display: grid; gap: 2px; padding-right: 2px; }
+.kaestel i { display: block; aspect-ratio: 1; background: var(--linie); border-radius: 1px; } .kaestel .an { background: var(--tinte); }
+.kaestel .eis { background: none; box-shadow: inset 0 0 0 1px var(--tinte); } .kaestel .ist-heute { background: var(--marker); }
+.schmal .monate span { font-size: 0; } .schmal .monate span::first-letter { font-size: 11px; }
+
+/* ---------- Jahresübersicht ---------- */
+.jahr header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; min-height: 44px; } .jahr > .meta { margin: 8px 0 24px; }
+.monatsblaetter { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px 40px; }
+.jahreswoche { display: grid; grid-template-columns: repeat(7, 1fr); border-radius: 4px; margin-top: 2px; border: 1px solid transparent; }
+.jahreswoche button { height: 28px; text-align: center; font-size: 13px; font-variant-numeric: tabular-nums; }
+.jahreswoche .vorbei { color: var(--grau); } .jahreswoche .ende { font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.jahreswoche .ist-heute { background: var(--tinte); color: var(--papier); border-radius: 4px; }
+.ferienwoche { background: var(--block); } .klausurwoche { border-color: var(--tinte); }
+.schmal .monatsblaetter { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 20px; } .schmal .jahreswoche button { height: 32px; }
 
 /* ---------- Anmeldung ---------- */
 .anmeldung { margin-top: 32px; max-width: 480px; }

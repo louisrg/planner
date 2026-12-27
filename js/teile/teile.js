@@ -1,5 +1,5 @@
 // Kleine Bauteile, die mehrere Ansichten benutzen.
-import { html } from "../preact.js";
+import { html, useLayoutEffect, useRef } from "../preact.js";
 
 const PFADE = { haken: "M5 12.5l4.5 4.5L19 7.5", links: "M15 5l-7 7 7 7", rechts: "M9 5l7 7-7 7" };
 export const Symbol = ({ name }) => html`<svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d=${PFADE[name]} /></svg>`;
@@ -17,10 +17,13 @@ const prozent = (x) => `${Math.round(x * 10000) / 100}%`;
 export const Balken = ({ anteil, soll }) => html`
   <span class="balken" aria-hidden="true"><i style=${{ width: prozent(anteil) }} />${soll != null && html`<u style=${{ left: prozent(soll) }} />`}</span>`;
 
-const zahl = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 });
-export const formatZahl = (n) => zahl.format(n);
-// "1.500", "1500" und "3,5" → Zahl, sonst null
-export function zahlAusText(text) {
-  const t = String(text).trim().replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".");
-  return t !== "" && Number.isFinite(Number(t)) ? Number(t) : null;
+export { formatZahl, zahlAusText } from "../logik/zahl.js";
+
+// Ein mehrzeiliges Feld, das mit dem Text wächst.
+export function Textfeld({ wert, tu, name, zeilen = 3, platzhalter = "" }) {
+  const feld = useRef();
+  useLayoutEffect(() => { const el = feld.current; el.style.height = "auto"; el.style.height = `${el.scrollHeight + 2}px`; }, [wert]);
+  return html`<textarea class="feld lang" ref=${feld} rows=${zeilen} maxlength="4000" aria-label=${name} placeholder=${platzhalter} value=${wert ?? ""} onInput=${(e) => tu(e.target.value)} />`;
 }
+
+export const tageWort = (n) => `${n} ${n === 1 ? "Tag" : "Tage"}`;

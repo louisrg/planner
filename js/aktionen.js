@@ -1,17 +1,17 @@
 // Alles, was der Nutzer ändern kann. Jede Aktion wird zu einer Liste von Schritten,
 // die zusammen gespeichert werden: ganz oder gar nicht.
 import { jetzt } from "./uhr.js";
-import { schreibe, setze, setzeUi, speicher, zustand } from "./store.js";
+import { ZU, schreibe, setze, setzeUi, speicher, zustand } from "./store.js";
 import { datumKey, formatUhr, wochenKey } from "./logik/datum.js";
 import { bilanz, restAufgabe } from "./logik/rechnen.js";
 import { naechsterPlatz, ordneNeu } from "./logik/kalender.js";
 
-const jetztMin = () => jetzt().getHours() * 60 + jetzt().getMinutes();
-const heute = () => datumKey(jetzt());
-const stempel = (d = jetzt()) => `${datumKey(d)}T${formatUhr(d.getHours() * 60 + d.getMinutes())}:${String(d.getSeconds()).padStart(2, "0")}`;
-const setzen = (pfad, daten) => ({ art: "setze", pfad, daten });
-const aendern = (pfad, daten) => ({ art: "aendere", pfad, daten });
-const loeschen = (pfad) => ({ art: "loesche", pfad });
+export const jetztMin = () => jetzt().getHours() * 60 + jetzt().getMinutes();
+export const heute = () => datumKey(jetzt());
+export const stempel = (d = jetzt()) => `${datumKey(d)}T${formatUhr(d.getHours() * 60 + d.getMinutes())}:${String(d.getSeconds()).padStart(2, "0")}`;
+export const setzen = (pfad, daten) => ({ art: "setze", pfad, daten });
+export const aendern = (pfad, daten) => ({ art: "aendere", pfad, daten });
+export const loeschen = (pfad) => ({ art: "loesche", pfad });
 
 const neueWoche = (woche) => ({
   woche, ferien: false, hinausgeschoben: 0, zeit: {}, ziele: [],
@@ -21,7 +21,7 @@ const neuerTag = (datum) => ({
   datum, woche: wochenKey(datum), handyMin: null, sitzungen: [], keinBock: { gedrueckt: 0, gestartet: 0 },
 });
 
-const SAMMLUNGEN = ["ziele", "wochen", "aufgaben", "tage", "termine"];
+const SAMMLUNGEN = ["ziele", "wochen", "aufgaben", "tage", "termine", "gewohnheiten", "rueckblicke"];
 
 // Der Zustand, wie er nach den Schritten aussieht.
 function wendeAn(stand, schritte) {
@@ -38,21 +38,23 @@ function wendeAn(stand, schritte) {
 }
 
 // Ändert ein Wochen- oder Tages-Dokument oder legt es an.
-const inWoche = (woche, felder) => (zustand.wochen[woche]
+export const inWoche = (woche, felder) => (zustand.wochen[woche]
   ? aendern(`wochen/${woche}`, felder) : setzen(`wochen/${woche}`, { ...neueWoche(woche), ...felder }));
-const inTag = (datum, felder) => (zustand.tage[datum]
+export const inTag = (datum, felder) => (zustand.tage[datum]
   ? aendern(`tage/${datum}`, felder) : setzen(`tage/${datum}`, { ...neuerTag(datum), ...felder }));
 
 // Speichert die Schritte und rechnet die Bilanz jeder betroffenen Woche neu.
-function speichere(schritte, { aktiv = false } = {}) {
+export function speichere(schritte, { aktiv = false } = {}) {
   if (!schritte.length) return true;
   if (!zustand.bereit || zustand.gesperrt) { schreibe(async () => {}); return false; }
   const wochen = new Set();
   for (const { pfad, daten } of schritte) {
     const [name, id] = pfad.split("/");
-    if (name === "aufgaben") [zustand.aufgaben[id]?.woche, daten?.woche].forEach((w) => w && wochen.add(w));
+    const alt = zustand.aufgaben[id];
+    // Ohne Tag zählt eine Aufgabe in keiner Bilanz, ihre alte Woche muss dafür nicht geladen sein.
+    if (name === "aufgaben") [(alt?.datum || zustand.fenster.includes(alt?.woche)) && alt.woche, daten?.woche].forEach((w) => w && wochen.add(w));
     if (name === "tage") wochen.add(wochenKey(id));
-    if (name === "wochen") wochen.add(id);
+    if (name === "wochen" && zustand.fenster.includes(id)) wochen.add(id);   // sonst rechnet die Woche nach, wenn sie dran ist
   }
   // In eine Woche, die noch lädt, wird nicht geschrieben: Ihre Bilanz wäre falsch.
   if ([...wochen].some((w) => !zustand.fenster.includes(w))) { setze({ laedtNoch: true }); setTimeout(() => setze({ laedtNoch: false }), 3000); return false; }
@@ -77,7 +79,7 @@ function speichere(schritte, { aktiv = false } = {}) {
 }
 
 // Eine offene Aufgabe verlässt ihre Woche: Dort zählt sie weiter als geplant.
-function hinaus(aufgaben, zielWoche) {
+export function hinaus(aufgaben, zielWoche) {
   const zahl = {};
   for (const [a, w] of aufgaben.map((a) => [a, zielWoche(a)])) if (a.datum && a.woche !== w) zahl[a.woche] = (zahl[a.woche] ?? 0) + 1;
   return Object.entries(zahl).filter(([w]) => zustand.fenster.includes(w))
@@ -176,6 +178,14 @@ export function loescheEntwurf(nurHeute = false) {
 
 // ---------- Erledigen ----------
 
+const sitzungOhneTimer = (a) => ({ aufgabeId: a.id, zielId: a.zielId ?? null, beginn: stempel(), min: a.dauerMin, faktor: 1, ohneTimer: true });
+
+// Erledigt ohne Timer: die Felder der Aufgabe und, wenn noch nichts gezählt ist, die Sitzung dazu.
+export const alsErledigt = (a) => ({
+  felder: { status: "erledigt", erledigtAm: stempel(), ...(a.fokusMin ? {} : { fokusMin: a.dauerMin }) },
+  sitzungen: a.fokusMin ? [] : [sitzungOhneTimer(a)],
+});
+
 export function hake(id) {
   const a = zustand.aufgaben[id];
   const h = heute();
@@ -191,12 +201,8 @@ export function hake(id) {
     speichere([...schritte, aendern(`aufgaben/${id}`, { status: "offen", erledigtAm: null, fokusMin: Math.round(rest) })]);
     return;
   }
-  const schritte = [];
-  const felder = { status: "erledigt", erledigtAm: stempel() };
-  if (!a.fokusMin) {
-    felder.fokusMin = a.dauerMin;
-    schritte.push(inTag(h, { sitzungen: [...(zustand.tage[h]?.sitzungen ?? []), { aufgabeId: id, beginn: stempel(), min: a.dauerMin, faktor: 1, ohneTimer: true }] }));
-  }
+  const { felder, sitzungen } = alsErledigt(a);
+  const schritte = sitzungen.length ? [inTag(h, { sitzungen: [...(zustand.tage[h]?.sitzungen ?? []), ...sitzungen] })] : [];
   if (a.datum == null) Object.assign(felder, { datum: h, woche: wochenKey(h), von: Math.max(0, Math.floor((jetztMin() - a.dauerMin) / 15) * 15) });
   speichere([...schritte, aendern(`aufgaben/${id}`, felder)], { aktiv: true });
 }
@@ -263,9 +269,9 @@ export const gelaufenMs = (t, zeitMs) => Math.min(t.blockMin * 60000, t.gesammel
 
 export function starteTimer(id, art = "block") {
   const a = zustand.aufgaben[id];
-  const blockMin = art === "fuenf" ? 5 : Math.min(BLOCK_MIN, restAufgabe(a));
+  const blockMin = { fuenf: 5, klein: 10 }[art] ?? Math.min(BLOCK_MIN, restAufgabe(a));
   const schritte = [setzen("timer", { laeuft: true, aufgabeId: id, art, blockMin, gestartetAm: stempel(), beginn: jetzt().getTime(), pausiertSeit: null, gesammeltMs: 0 })];
-  if (art === "fuenf") {
+  if (art !== "block") {
     const k = zustand.tage[heute()]?.keinBock ?? { gedrueckt: 0, gestartet: 0 };
     schritte.push(inTag(heute(), { keinBock: { ...k, gestartet: k.gestartet + 1 } }));
   }
@@ -295,7 +301,7 @@ export function schliesseTimer({ faktor, danach }) {
   const tag = t.gestartetAm.slice(0, 10);
   const schritte = [setzen("timer", { laeuft: false })];
   if (min >= 1) {
-    schritte.push(inTag(tag, { sitzungen: [...(zustand.tage[tag]?.sitzungen ?? []), { aufgabeId: t.aufgabeId, beginn: t.gestartetAm, min, faktor, ohneTimer: false }] }));
+    schritte.push(inTag(tag, { sitzungen: [...(zustand.tage[tag]?.sitzungen ?? []), { aufgabeId: t.aufgabeId, zielId: a?.zielId ?? null, beginn: t.gestartetAm, min, faktor, ohneTimer: false }] }));
   }
   if (a) {
     const felder = min >= 1 ? { fokusMin: Math.round(a.fokusMin + min * faktor) } : {};
@@ -313,7 +319,8 @@ export function oeffneKeinBock(id) {
 // ---------- Tag, Woche, Ziele, Einstellungen ----------
 
 export const setzeHandyzeit = (datum, handyMin) => speichere([inTag(datum, { handyMin })]);
-export const setzeFerien = (woche, ferien) => speichere([inWoche(woche, { ferien })]);
+// art: "ferien", "klausur" oder null. Beides zugleich gibt es nicht.
+export const setzeWochenart = (woche, art) => speichere([inWoche(woche, { ferien: art === "ferien", klausur: art === "klausur" })]);
 
 // Je Ziel ein Wochenziel. Leerer Text löscht es.
 export function setzeWochenziel(woche, zielId, felder) {
@@ -336,7 +343,7 @@ export function loescheZiel(id) {
     loeschen(`ziele/${id}`),
     ...Object.values(zustand.aufgaben).filter((a) => a.zielId === id).map((a) => aendern(`aufgaben/${a.id}`, { zielId: null })),
   ]);
-  setzeUi({ ziel: null });
+  setzeUi(ZU);
 }
 
 export const sichereProfil = (felder) => speichere([aendern("profil", felder)]);
@@ -360,6 +367,6 @@ export function richteEin({ ziele, zeiten, schule }) {
 
 // Alles als Text, in Portionen gelesen.
 export async function sicherung() {
-  const teile = await Promise.all(["ziele", "wochen", "aufgaben", "tage", "termine"].map(async (p) => [p, await speicher.hole({ pfad: p })]));
+  const teile = await Promise.all(SAMMLUNGEN.map(async (p) => [p, await speicher.hole({ pfad: p })]));
   return JSON.stringify({ stand: stempel(), profil: zustand.profil, ...Object.fromEntries(teile) }, null, 1);
 }

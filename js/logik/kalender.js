@@ -131,6 +131,20 @@ export function naechsterPlatz({ dauer, ab, heute, jetztMin, daten, tage = HORIZ
   return findePlatz({ dauer, tage: liste, belegt, heute, jetztMin, daten, mitGrenze: false });
 }
 
+// Gibt mehreren Aufgaben nacheinander einen Platz: [{ id, datum, von }]. wunsch: ab diesem Tag zuerst suchen.
+// Passt etwas nicht mehr in die Arbeitszeit, bleibt es ohne Zeit, außer mit ueberziehen.
+export function gibPlaetze(auftraege, { tage, heute, jetztMin, daten, ueberziehen = false }) {
+  const ids = new Set(auftraege.map((a) => a.id));
+  const belegt = Object.fromEntries(tage.map((d) => [d, bloeckeAm(d, daten).filter((b) => !b.ganztags && !ids.has(b.id))]));
+  return auftraege.map(({ id, dauer, wunsch }) => {
+    const reihe = [...tage.filter((d) => d >= (wunsch ?? "")), ...tage.filter((d) => d < (wunsch ?? ""))];
+    const frage = { dauer, tage: reihe, belegt, heute, jetztMin, daten };
+    const platz = findePlatz({ ...frage, mitGrenze: true }) ?? (ueberziehen ? findePlatz({ ...frage, mitGrenze: false }) : null);
+    if (platz) belegt[platz.datum].push({ id, art: "aufgabe", von: platz.von, dauer });
+    return { id, datum: platz?.datum ?? null, von: platz?.von ?? null };
+  });
+}
+
 // Vorschlag: [{ id, datum, von }]. datum null heißt: passt in den nächsten sieben Tagen nicht.
 // Zuerst wandert nur, was klemmt. Reicht das nicht, wird alles Offene nach Wichtigkeit neu verteilt.
 export function ordneNeu({ heute, jetztMin, daten, laeuft = null }) {

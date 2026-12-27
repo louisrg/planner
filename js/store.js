@@ -4,7 +4,10 @@ import { jetzt } from "./uhr.js";
 import { datumKey, nachbarWoche, wochenKey } from "./logik/datum.js";
 
 const FRIST_MS = 10000;
-const ANSICHTEN = ["heute", "kalender", "ziele", "mehr"];
+const ANSICHTEN = ["heute", "kalender", "ziele", "rueckblick", "verlauf", "mehr"];
+
+// Alles, was sich über eine Seite legt. ablauf: { art, id }, zum Beispiel { art: "woche", id: "2027-W11" }
+export const ZU = { keinBock: null, ziel: null, zielform: null, ablauf: null, jahr: null };
 
 const leer = () => ({
   bereit: false,          // alle Abos haben einen bestätigten Stand geliefert
@@ -13,6 +16,7 @@ const leer = () => ({
   fehler: null,           // { nochmal } nach einem fehlgeschlagenen Schreibvorgang
   laedtNoch: false,       // eine Aktion kam, bevor die Daten da waren
   profil: null, timer: null, ziele: {}, wochen: {}, aufgaben: {}, tage: {}, termine: {},
+  gewohnheiten: {}, rueckblicke: {},
   google: null,           // { json, stand }: Termine aus Google Kalender, geschrieben vom Abgleich (google/)
   fenster: [],            // Wochen, deren Aufgaben und Tage geladen sind
   ui: {
@@ -20,7 +24,7 @@ const leer = () => ({
     gezeigterTag: null,   // im Kalender, null: heute. Seine Woche ist die gezeigte Woche
     entwurf: null,        // der Block, der gerade bearbeitet wird
     zurueck: null,        // { text, schritte } für "Rückgängig"
-    keinBock: null, ziel: null,
+    ...ZU,
   },
 });
 
@@ -60,6 +64,15 @@ let wechsel = null;                            // läuft gerade ein Wechsel des 
 const nachId = (liste) => Object.fromEntries(liste.map((d) => [d.id, d]));
 const alsWert = (daten) => (Array.isArray(daten) ? nachId(daten) : daten);
 
+// "lose" sind offene Aufgaben ohne Zeit, egal aus welcher Woche. Sie stehen zusammen mit denen im Fenster in aufgaben.
+let [lose, imFenster] = [{}, {}];
+function alsTeil(name, daten) {
+  const wert = alsWert(daten);
+  if (name !== "lose" && name !== "aufgaben") return { [name]: wert };
+  if (name === "lose") lose = wert; else imFenster = wert;
+  return { aufgaben: { ...lose, ...imFenster } };
+}
+
 function abonniere(name, was) {
   bestaetigt[name] = false;
   let aktuell = true;
@@ -68,7 +81,7 @@ function abonniere(name, was) {
     if (ja) bestaetigt[name] = true;
     const bereit = Object.values(bestaetigt).every(Boolean);
     if (bereit) clearTimeout(frist);
-    setze({ [name]: alsWert(daten), bereit, ...(bereit ? { verzoegert: false, laedtNoch: false } : {}) });
+    setze({ ...alsTeil(name, daten), bereit, ...(bereit ? { verzoegert: false, laedtNoch: false } : {}) });
   }, (e) => {
     console.error(`Abo ${name}:`, e?.code || e);
     if (aktuell) sperre();
@@ -94,14 +107,14 @@ function wechsleFenster(fenster) {
   wechsel = mein;
   for (const name of ["aufgaben", "tage"]) {
     mein.enden[name] = speicher.abonniere({ pfad: name, wo: [["woche", "in", fenster]] }, ({ daten, bestaetigt: ja }) => {
-      if (mein.uebernommen) { setze({ [name]: alsWert(daten) }); return; }
+      if (mein.uebernommen) { setze(alsTeil(name, daten)); return; }
       if (wechsel !== mein || !ja) return;
-      neu[name] = alsWert(daten);
+      neu[name] = daten;
       if (!neu.aufgaben || !neu.tage) return;
       for (const n of ["aufgaben", "tage"]) { beenden[n](); beenden[n] = () => { mein.uebernommen = false; mein.enden[n](); }; }
       mein.uebernommen = true;
       wechsel = null;
-      setze({ ...neu, fenster });
+      setze({ ...alsTeil("aufgaben", neu.aufgaben), ...alsTeil("tage", neu.tage), fenster });
     }, (e) => console.error(`Abo ${name}:`, e?.code || e));
   }
 }
@@ -111,9 +124,12 @@ export function starte(neuerSpeicher) {
   speicher = neuerSpeicher;
   const fenster = wochenUm(null);
   zustand = { ...leer(), fenster };
-  bestaetigt = { profil: false, timer: false, ziele: false, wochen: false, termine: false, google: false, aufgaben: false, tage: false };
+  const feste = ["profil", "timer", "ziele", "wochen", "termine", "google", "gewohnheiten", "rueckblicke"];
+  [lose, imFenster] = [{}, {}];
+  bestaetigt = Object.fromEntries([...feste, "lose", "aufgaben", "tage"].map((n) => [n, false]));
   warteAufDaten();
-  for (const pfad of ["profil", "timer", "ziele", "wochen", "termine", "google"]) abonniere(pfad, { pfad });
+  for (const pfad of feste) abonniere(pfad, { pfad });
+  abonniere("lose", { pfad: "aufgaben", wo: [["datum", "==", null], ["status", "==", "offen"]] });
   for (const pfad of ["aufgaben", "tage"]) abonniere(pfad, { pfad, wo: [["woche", "in", fenster]] });
 }
 
@@ -175,4 +191,4 @@ export async function schreibe(arbeit) {
 export function zeigeAnsicht(ansicht) {
   if (location.hash !== `#${ansicht}`) location.hash = ansicht;
 }
-addEventListener("hashchange", () => setzeUi({ ansicht: ausHash(), entwurf: null, ziel: null, keinBock: null }));
+addEventListener("hashchange", () => setzeUi({ ...ZU, ansicht: ausHash(), entwurf: null }));

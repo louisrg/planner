@@ -5,7 +5,7 @@ import { jetzt } from "../uhr.js";
 import { zustand } from "../store.js";
 import { datumKey, formatLang, formatUhr, minAusUhr, wochentag } from "../logik/datum.js";
 import { naechsterPlatz } from "../logik/kalender.js";
-import { zieleSortiert } from "../logik/lage.js";
+import { aktiveZiele } from "../logik/lage.js";
 import { Chip } from "../teile/teile.js";
 
 const KURZTAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
@@ -15,7 +15,7 @@ export function Bearbeiten({ e, daten, schmal }) {
   const [ort, setOrt] = useState(null);
   const [texte, setTexte] = useState({});
   const termin = e.art === "termin";
-  const zielName = (z) => (Object.values(daten.ziele).filter((x) => x.bereich === z.bereich).length > 1 ? z.einheit : daten.profil.bereiche[z.bereich]);
+  const zielName = (z) => (aktiveZiele(daten.ziele).filter((x) => x.bereich === z.bereich).length > 1 ? z.einheit : daten.profil.bereiche[z.bereich]);
 
   useLayoutEffect(() => {
     if (schmal) return;
@@ -64,7 +64,7 @@ export function Bearbeiten({ e, daten, schmal }) {
       <${Chip} an=${!termin} tu=${() => aendereEntwurf({ art: "aufgabe", wochentage: null })}>Aufgabe<//>
       <${Chip} an=${termin} tu=${() => aendereEntwurf({ art: "termin", zielId: null })}>Fester Termin<//></div>`}
     ${!termin && html`<div class="chips">
-      ${zieleSortiert(Object.values(daten.ziele)).map((z) => html`<${Chip} key=${z.id} an=${e.zielId === z.id} tu=${() => aendereEntwurf({ zielId: e.zielId === z.id ? null : z.id })}>${zielName(z)}<//>`)}
+      ${aktiveZiele(daten.ziele).map((z) => html`<${Chip} key=${z.id} an=${e.zielId === z.id} tu=${() => aendereEntwurf({ zielId: e.zielId === z.id ? null : z.id })}>${zielName(z)}<//>`)}
       <${Chip} an=${e.wichtig} tu=${() => aendereEntwurf({ wichtig: !e.wichtig })}>wichtig<//></div>`}
     ${termin && html`<div class="chips">
       <${Chip} an=${jede} tu=${() => aendereEntwurf({ wochentage: jede ? null : [wochentag(e.datum)], schulzeit: false })}>Jede Woche<//>

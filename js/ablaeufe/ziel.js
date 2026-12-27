@@ -7,13 +7,13 @@ import { Chip, formatZahl, zahlAusText } from "../teile/teile.js";
 
 export function ZielBearbeiten({ id, daten }) {
   const z = daten.ziele[id];
-  const frei = BEREICHE.filter((b) => Object.values(daten.ziele).filter((x) => x.bereich === b).length < 2);
+  const frei = BEREICHE.filter((b) => Object.values(daten.ziele).filter((x) => x.bereich === b && !x.ruht).length < 2);
   const [f, setF] = useState(z
     ? { bereich: z.bereich, titel: z.titel, einheit: z.einheit, start: formatZahl(z.start), ziel: formatZahl(z.ziel), zaehlweise: z.zaehlweise, warum: z.warum, etappen: z.etappen.map(formatZahl) }
     : { bereich: frei[0], titel: "", einheit: "", start: "0", ziel: "", zaehlweise: "selbst", warum: "", etappen: null });
   const [meldung, setMeldung] = useState("");
   const [sicher, setSicher] = useState(false);
-  const zu = () => setzeUi({ ziel: null });
+  const zu = () => setzeUi({ zielform: null });
   const start = zahlAusText(f.start);
   const ziel = zahlAusText(f.ziel);
   const etappen = f.etappen ?? (start != null && ziel != null ? etappenVorschlag(start, ziel).map(formatZahl) : ["", "", ""]);

@@ -9,7 +9,8 @@ function zeitfenster(datum, profil, wochenDok) {
 }
 
 export function verfuegbar(datum, profil, wochenDok) {
-  return wochenDok?.zeit?.[datum] ?? zeitfenster(datum, profil, wochenDok).min;
+  const min = zeitfenster(datum, profil, wochenDok).min;
+  return wochenDok?.zeit?.[datum] ?? (wochenDok?.klausur ? Math.round(min / 10) * 5 : min);   // Klausurwoche: die Hälfte
 }
 
 export function fokusMin(tagDok) {
@@ -84,6 +85,11 @@ export function bilanz(woche, aufgaben, tage, profil, wochenDok) {
   const handy = meineTage.map((t) => t.handyMin).filter((m) => m != null);
   const zielZaehler = {};
   for (const a of erledigte) if (a.zielId) zielZaehler[a.zielId] = (zielZaehler[a.zielId] ?? 0) + 1;
+  const zielMin = {};
+  for (const s of meineTage.flatMap((t) => t.sitzungen ?? [])) {
+    const id = s.zielId ?? (s.aufgabeId && aufgaben.find((a) => a.id === s.aufgabeId)?.zielId);
+    if (id && s.min * s.faktor) zielMin[id] = Math.round((zielMin[id] ?? 0) + s.min * s.faktor);
+  }
 
   return {
     sollMin: summe(wochentage, (d) => verfuegbar(d, profil, wochenDok)),
@@ -97,6 +103,7 @@ export function bilanz(woche, aufgaben, tage, profil, wochenDok) {
       gestartet: summe(meineTage, (t) => t.keinBock?.gestartet ?? 0),
     },
     zielZaehler,
+    zielMin,
   };
 }
 

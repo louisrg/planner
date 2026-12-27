@@ -1,13 +1,18 @@
 import { html, useState } from "../preact.js";
 import { hake, macheRueckgaengig, oeffne, oeffneKeinBock, oeffneNeu, ordne, setzeHandyzeit, starteTimer } from "../aktionen.js";
-import { setzeUi, zeigeAnsicht } from "../store.js";
+import { hakeGewohnheit, zeige } from "../aktionen-mehr.js";
+import { zeigeAnsicht } from "../store.js";
 import { dauerAusText, formatDauer, formatLang, formatUhr, plusTage } from "../logik/datum.js";
 import { aufgabenDesTages } from "../logik/kalender.js";
 import { fokusMin } from "../logik/rechnen.js";
 import { Raster } from "../teile/raster.js";
-import { Kaestchen } from "../teile/teile.js";
+import { geschafft, streak, vorgesehen } from "../logik/gewohnheit.js";
+import { quartalFaellig, wocheFaellig } from "../logik/rueckblick.js";
+import { jahresplanStand } from "../ablaeufe/jahr.js";
+import { Kaestchen, tageWort } from "../teile/teile.js";
 
 const kurz = (m) => formatUhr(m).replace(/^0/, "");
+const ABEND = 20 * 60;                          // ab dann räumt der Abendabschluss auf, nicht "Neu anordnen"
 const DANACH = 4;                               // mehr steht im Kalender
 
 function Jetzt({ a }) {
@@ -36,6 +41,21 @@ function Handyzeit({ gestern }) {
   </form>`;
 }
 
+// Ein Tipp je Tag. Rechts der Streak, daneben das Eis auf Vorrat.
+function Gewohnheiten({ daten, heute }) {
+  const alle = Object.values(daten.gewohnheiten).filter((g) => vorgesehen(g, heute) || geschafft(g, heute)).sort((a, b) => (a.erstellt < b.erstellt ? -1 : 1));
+  if (!alle.length) return null;
+  return html`<ul class="gewohnheiten" aria-label="Gewohnheiten">${alle.map((g) => {
+    const [an, s] = [geschafft(g, heute), streak(g, heute)];
+    const gesternEis = s.eisTage.includes(plusTage(heute, -1));
+    return html`<li key=${g.id} class=${an ? "fertig" : ""}><${Kaestchen} an=${an} name=${g.titel} tu=${() => hakeGewohnheit(g.id, heute)} />
+      <button type="button" class="was" onClick=${() => zeige({ art: "gewohnheit", id: g.id })}>${g.titel}</button>
+      <span class="streak">${s.laenge > 0 && html`<b>${tageWort(s.laenge)}</b>`}${gesternEis ? " gestern auf Eis" : s.eis ? ` ${s.eis} Eis` : ""}</span></li>`;
+  })}</ul>`;
+}
+
+const Hinweis = ({ text, knopf, tu }) => html`<div class="hinweis"><span>${text}</span><button type="button" class="kontur" onClick=${tu}>${knopf}</button></div>`;
+
 export function Heute({ daten, schmal, heute, jetztMin, jetztId, klemmt }) {
   const liste = aufgabenDesTages(heute, daten.aufgaben);
   const jetzt = daten.aufgaben[jetztId];
@@ -47,7 +67,25 @@ export function Heute({ daten, schmal, heute, jetztMin, jetztId, klemmt }) {
   const morgen = plusTage(heute, 1);
   const fokus = fokusMin(daten.tage[heute]);
   const handyFehlt = daten.tage[gestern]?.handyMin == null && heute > daten.profil.eingerichtetAm;
-  const planeMorgen = () => { setzeUi({ gezeigterTag: morgen }); zeigeAnsicht("kalender"); };
+  const morgenErste = aufgabenDesTages(morgen, daten.aufgaben).find((a) => a.id === daten.tage[morgen]?.zuerst) ?? aufgabenDesTages(morgen, daten.aufgaben)[0];
+  const abend = () => zeige({ art: "abend" });
+  const abendOffen = !daten.tage[heute]?.abend;
+  const lage = { heute, profil: daten.profil, rueckblicke: daten.rueckblicke, wochen: daten.wochen };
+  const quartal = quartalFaellig(lage);
+  const woche = wocheFaellig(lage);
+  const plan = jahresplanStand(daten);
+
+  // Höchstens ein Hinweis, der dringendste zuerst.
+  const hinweis = () => {
+    if (jetzt && jetztMin >= ABEND && abendOffen) return html`<${Hinweis} text="Der Tag geht zu Ende." knopf="Abschließen" tu=${abend} />`;
+    if (klemmt > 0) return html`<${Hinweis} text=${`${klemmt === 1 ? "1 Aufgabe passt" : `${klemmt} Aufgaben passen`} so nicht mehr.`} knopf="Neu anordnen" tu=${ordne} />`;
+    if (daten.ui.zurueck) return html`<div class="hinweis" role="status"><span>${daten.ui.zurueck.text}</span><button type="button" class="leise" onClick=${macheRueckgaengig}>Rückgängig</button></div>`;
+    if (quartal) return html`<${Hinweis} text=${`Quartal ${quartal.nr} geht zu Ende.`} knopf="Rückblick" tu=${() => zeigeAnsicht("rueckblick")} />`;
+    if (woche) return html`<${Hinweis} text="Wochenrückblick, 10 Minuten." knopf="Anfangen" tu=${() => zeige({ art: "woche", id: woche })} />`;
+    if (handyFehlt) return html`<${Handyzeit} gestern=${gestern} />`;
+    if (plan.fertig < plan.von && heute < "2027-02-01") return html`<${Hinweis} text=${`Jahresplanung: ${plan.fertig} von ${plan.von} Teilen.`} knopf=${plan.fertig ? "Weiter" : "Anfangen"} tu=${() => zeige({ art: "jahresplan" })} />`;
+    return null;
+  };
 
   return html`<section class="heute" aria-label="Heute">
     <div class="links">
@@ -55,9 +93,10 @@ export function Heute({ daten, schmal, heute, jetztMin, jetztId, klemmt }) {
       ${jetzt ? html`<${Jetzt} a=${jetzt} />` : html`<div class="jetztteil">
         <p class="gross">${liste.length ? "Erledigt." : "Heute ist nichts geplant."}</p>
         ${liste.length > 0 && fokus > 0 && html`<p class="unter">${formatDauer(fokus)} Fokus.</p>`}
-        <div class="handlung">${liste.length && !aufgabenDesTages(morgen, daten.aufgaben).length
-          ? html`<button type="button" class="knopf" onClick=${planeMorgen}>Morgen planen</button>`
-          : !liste.length && html`<button type="button" class="knopf" onClick=${() => oeffneNeu()}>Planen</button>`}</div>
+        ${!abendOffen && morgenErste && html`<p class="unter">Morgen um ${kurz(morgenErste.von)}: ${morgenErste.titel}.</p>`}
+        ${abendOffen && html`<div class="handlung">${liste.length || jetztMin >= ABEND
+          ? html`<button type="button" class="knopf" onClick=${abend}>Tag abschließen</button>`
+          : html`<button type="button" class="knopf" onClick=${() => oeffneNeu()}>Planen</button>`}</div>`}
       </div>`}
       <ul class="danach">
         ${gezeigt.map((a) => html`<li key=${a.id} class=${a.status === "erledigt" ? "fertig" : ""}>
@@ -65,11 +104,10 @@ export function Heute({ daten, schmal, heute, jetztMin, jetztId, klemmt }) {
           <span class="wann">${kurz(a.von)}</span><button type="button" class="was" onClick=${() => oeffne(a)}>${a.titel}</button></li>`)}
       </ul>
       ${rest.length > gezeigt.length && html`<button type="button" class="leise" onClick=${() => zeigeAnsicht("kalender")}>${rest.length - gezeigt.length} weitere im Kalender</button>`}
-      ${liste.length > 0 && html`<button type="button" class="leise dazu" onClick=${() => oeffneNeu()}>+ Aufgabe</button>`}
-      <div class="unten">${klemmt > 0
-        ? html`<div class="hinweis"><span>${klemmt === 1 ? "1 Aufgabe passt" : `${klemmt} Aufgaben passen`} so nicht mehr.</span><button type="button" class="kontur" onClick=${ordne}>Neu anordnen</button></div>`
-        : daten.ui.zurueck ? html`<div class="hinweis" role="status"><span>${daten.ui.zurueck.text}</span><button type="button" class="leise" onClick=${macheRueckgaengig}>Rückgängig</button></div>`
-        : handyFehlt && html`<${Handyzeit} gestern=${gestern} />`}</div>
+      <div class="dazureihe">${liste.length > 0 && html`<button type="button" class="leise dazu" onClick=${() => oeffneNeu()}>+ Aufgabe</button>`}
+        ${!Object.keys(daten.gewohnheiten).length && html`<button type="button" class="leise dazu" onClick=${() => zeige({ art: "gewohnheit", id: "neu" })}>+ Gewohnheit</button>`}</div>
+      <${Gewohnheiten} daten=${daten} heute=${heute} />
+      <div class="unten">${hinweis()}</div>
     </div>
     ${!schmal && html`<div class="rechts"><${Raster} tage=${[heute]} daten=${daten} entwurf=${daten.ui.entwurf} heute=${heute} jetztMin=${jetztMin} jetztId=${jetztId} kopf=${false} /></div>`}
   </section>`;

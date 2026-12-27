@@ -8,6 +8,9 @@ const QUARTALE = [["2027-03-31", "31.3."], ["2027-06-30", "30.6."], ["2027-09-30
 export const zieleSortiert = (ziele) => [...ziele].sort((a, b) =>
   BEREICHE.indexOf(a.bereich) - BEREICHE.indexOf(b.bereich) || a.reihenfolge - b.reihenfolge || (a.erstellt < b.erstellt ? -1 : 1));
 
+// Ein ruhendes Ziel bleibt gespeichert, steht aber in keiner Liste mehr.
+export const aktiveZiele = (ziele) => zieleSortiert(Object.values(ziele).filter((z) => !z.ruht));
+
 export function zielLage(ziel, wochen, heute) {
   const wert = ist(ziel, wochen);
   const sollWert = soll(ziel, heute);

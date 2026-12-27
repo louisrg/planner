@@ -22,6 +22,12 @@ const PRUEFE = {
 
 // ---------- Vorschau: alles in localStorage ----------
 
+// Firestore nimmt kein undefined und keine Liste in einer Liste. Die Vorschau soll das genauso merken.
+function pruefeFelder(x, inListe = false) {
+  if (x === undefined || (inListe && Array.isArray(x))) throw new Error("Das nimmt Firestore nicht an");
+  if (x && typeof x === "object") Object.values(x).forEach((y) => pruefeFelder(y, Array.isArray(x)));
+}
+
 export function lokalerSpeicher() {
   const hoerer = new Set();
   let ersatz = "{}";                            // falls localStorage fehlt
@@ -64,6 +70,7 @@ export function lokalerSpeicher() {
       schreib(rest);
     },
     async stapel(schritte) {
+      pruefeFelder(schritte.map((s) => s.daten ?? null));
       const alles = { ...lies() };
       for (const { art, pfad, daten } of schritte) {
         if (art === "loesche") delete alles[pfad];
