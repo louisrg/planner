@@ -7,7 +7,14 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword }
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc }
   from "https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js";
 
-const PROJEKT = null;
+const PROJEKT = {
+  apiKey: "AIzaSyCK2KpqZbRxmlnjnWcXx-Bruf_wx4YJznw",
+  authDomain: "planner-2027-25ce4.firebaseapp.com",
+  projectId: "planner-2027-25ce4",
+  storageBucket: "planner-2027-25ce4.firebasestorage.app",
+  messagingSenderId: "993133057122",
+  appId: "1:993133057122:web:73d87ec460cdeb7daaad3b",
+};
 
 export const eingerichtet = PROJEKT !== null;
 
