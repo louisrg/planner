@@ -1,0 +1,27 @@
+:root {
+  /* Layout: ein Blatt, Linien statt Kästen, drei Spalten ab 1024 px */
+  --papier: #FAFAF7;      /* Seite */
+  --flaeche: #F1F1EC;     /* Hover, gedrückt, Balkengrund nur wenn nötig */
+  --tinte: #141414;       /* Text, Linien mit Gewicht, Kontur */
+  --grau: #6E6E6E;        /* Nebentext, Erledigtes */
+  --linie: #E0E0DA;       /* Haarlinien, Balkengrund */
+  --marker: #FFD60A;      /* das Gelb */
+  --auf-marker: #141414;  /* Text auf Gelb, in beiden Modi */
+  --alarm: #C8321E;       /* nur Löschen und Fehler */
+  color-scheme: light;
+
+  --schrift: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --anzeige-breite: 72%;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --papier: #121212; --flaeche: #1C1C1C; --tinte: #F2F2F2; --grau: #969696;
+    --linie: #2B2B2B; --marker: #FFD60A; --auf-marker: #141414; --alarm: #FF6B57;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --papier: #121212; --flaeche: #1C1C1C; --tinte: #F2F2F2; --grau: #969696;
+  --linie: #2B2B2B; --marker: #FFD60A; --auf-marker: #141414; --alarm: #FF6B57;
+  color-scheme: dark;
+}
