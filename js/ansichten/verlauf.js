@@ -4,6 +4,7 @@ import { zahlenDerWoche } from "../aktionen-mehr.js";
 import { ausKey, formatDauer, formatSpanne, tageDerWoche, wochenKey, wochenNummer } from "../logik/datum.js";
 import { geschafft, streak } from "../logik/gewohnheit.js";
 import { aktiveZiele, jahresStand, leiste } from "../logik/lage.js";
+import { verfuegbar } from "../logik/rechnen.js";
 import { Chip, tageWort } from "../teile/teile.js";
 import { wochenZeilen } from "../ablaeufe/woche.js";
 import { Zahlen } from "../ablaeufe/gefuehrt.js";
@@ -17,7 +18,7 @@ function Balkenreihe({ name, wochen, wert, soll, hoechstens, gewaehlt, laufend }
     return html`<span key=${w.woche} class=${`${w.woche === gewaehlt ? "gewaehlt" : ""} ${w.woche === laufend ? "laufend" : ""}`}><i style=${{ height: m > 0 ? `max(3px, ${h(m)})` : 0 }} />${s > 0 && html`<u style=${{ bottom: h(s) }} />`}</span>`; })}</div>`;
 }
 
-export function Verlauf({ daten, heute }) {
+export function Verlauf({ daten, schmal, heute }) {
   const [was, setWas] = useState("fokus");
   const laufend = wochenKey(heute);
   const [gewaehlt, setGewaehlt] = useState(laufend);
@@ -31,7 +32,9 @@ export function Verlauf({ daten, heute }) {
   const proTag = was === "handy";
   const fokus = (w) => (ziel ? b(w)?.zielMin?.[ziel.id] : b(w)?.fokusMin) / (proTag ? 7 : 1) || 0;
   const handy = (w) => b(w)?.handyMinSchnitt;
-  const soll = was === "fokus" ? (w) => b(w)?.sollMin : null;
+  // Für kommende Wochen steht schon da, was er sich vorgenommen hat.
+  const geplant = (w) => (w > laufend ? tageDerWoche(w).reduce((s, d) => s + verfuegbar(d, daten.profil, daten.wochen[w]), 0) : b(w)?.sollMin ?? 0);
+  const soll = was === "fokus" ? geplant : null;
   const hoechstens = Math.max(60, ...wochen.flatMap(({ woche: w }) => [fokus(w), soll?.(w) ?? 0, proTag ? handy(w) ?? 0 : 0]));
 
   const waehle = (e) => {
@@ -50,6 +53,9 @@ export function Verlauf({ daten, heute }) {
   };
   const monate = wochen.map((w, i) => { const m = ausKey(tageDerWoche(w.woche)[3]).getMonth(); return i === 0 || m !== ausKey(tageDerWoche(wochen[i - 1].woche)[3]).getMonth() ? MONATE[m] : ""; });
   const mitte = b(gewaehlt);
+  const summe = (wert) => wochen.reduce((s, { woche: w }) => s + (wert(w) ?? 0), 0);
+  const stunden = (m) => Math.round(m / 60);
+  const jahr = () => [["Fokus", stunden(summe((w) => b(w)?.fokusMin)), `von ${stunden(summe(geplant))} Stunden`], ["Aufgaben erledigt", summe((w) => b(w)?.erledigt)], ["Tage, an denen du dran warst", summe((w) => b(w)?.aktiveTage)]];
   const zeile = proTag ? `${formatDauer(fokus(gewaehlt))} Fokus und ${mitte?.handyMinSchnitt == null ? "keine Angabe zum" : formatDauer(mitte.handyMinSchnitt)} Handy am Tag`
     : ziel ? `${formatDauer(fokus(gewaehlt))} für „${ziel.titel}“` : null;
   const anders = daten.rueckblicke[gewaehlt]?.antworten?.anders;
@@ -65,8 +71,9 @@ export function Verlauf({ daten, heute }) {
         <${Balkenreihe} name="Fokus" wochen=${wochen} wert=${fokus} soll=${soll} hoechstens=${hoechstens} gewaehlt=${gewaehlt} laufend=${laufend} />
         ${proTag && html`<p class="wort">Handy am Tag</p><${Balkenreihe} name="Handy" wochen=${wochen} wert=${handy} hoechstens=${hoechstens} gewaehlt=${gewaehlt} laufend=${laufend} />`}
         ${achse}</div>
-      <div class="gewaehlte" aria-live="polite"><p><b>Woche ${wochenNummer(gewaehlt)}</b> ${formatSpanne(gewaehlt)}</p>
+      <div class="unterm"><div class="gewaehlte" aria-live="polite"><p><b>Woche ${wochenNummer(gewaehlt)}</b> ${formatSpanne(gewaehlt)}</p>
         ${zeile ? html`<p class="unter">${zeile}.</p>` : html`<${Zahlen} zeilen=${wochenZeilen(mitte, daten.gewohnheiten, gewaehlt)} />`}
-        ${anders && html`<p class="zitat">${anders}</p>`}</div>`}
+        ${anders && html`<p class="zitat">${anders}</p>`}</div>
+        ${!schmal && html`<div class="gewaehlte"><p><b>Ganzes Jahr</b> bis 31. Dezember</p><${Zahlen} zeilen=${jahr()} /></div>`}</div>`}
   </section>`;
 }

@@ -38,7 +38,7 @@ export function Kalender({ daten, schmal, heute, jetztMin, jetztId, klemmt }) {
       ohneZeit=${lose.slice(0, LOSE)}>
       ${lose.length > LOSE && html`<span>und ${lose.length - LOSE} weitere bei den Zielen</span>`}
       ${leer && html`<span>${schmal ? "Tippe" : "Klick"} auf eine freie Stelle, um etwas einzutragen.</span>`}
-      <span class="ferien">${[["ferien", "Ferienwoche"], ["klausur", "Klausurwoche"]].map(([k, wort]) => html`<${Chip} key=${k} an=${w?.[k]} tu=${() => setzeWochenart(woche, w?.[k] ? null : k)}>${wort}<//>`)}</span>
+      ${!schmal && html`<span class="ferien">${[["ferien", "Ferienwoche"], ["klausur", "Klausurwoche"]].map(([k, wort]) => html`<${Chip} key=${k} an=${w?.[k]} tu=${() => setzeWochenart(woche, w?.[k] ? null : k)}>${wort}<//>`)}</span>`}
     <//>
   </section>`;
 }

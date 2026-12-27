@@ -1,15 +1,16 @@
 import { html, useState } from "../preact.js";
 import { hake, macheRueckgaengig, oeffne, oeffneKeinBock, oeffneNeu, ordne, setzeHandyzeit, starteTimer } from "../aktionen.js";
-import { hakeGewohnheit, zeige } from "../aktionen-mehr.js";
-import { zeigeAnsicht } from "../store.js";
-import { dauerAusText, formatDauer, formatLang, formatUhr, plusTage } from "../logik/datum.js";
-import { aufgabenDesTages } from "../logik/kalender.js";
+import { hakeGewohnheit, plane, zeige } from "../aktionen-mehr.js";
+import { setzeUi, zeigeAnsicht } from "../store.js";
+import { dauerAusText, formatDauer, formatLang, formatTag, formatUhr, plusTage, wochenKey } from "../logik/datum.js";
+import { aufgabenDesTages, naechsterPlatz, schritteFuer } from "../logik/kalender.js";
+import { aktiveZiele, zielLage } from "../logik/lage.js";
 import { fokusMin } from "../logik/rechnen.js";
 import { Raster } from "../teile/raster.js";
 import { geschafft, streak, vorgesehen } from "../logik/gewohnheit.js";
 import { quartalFaellig, wocheFaellig } from "../logik/rueckblick.js";
 import { jahresplanStand } from "../ablaeufe/jahr.js";
-import { Kaestchen, tageWort } from "../teile/teile.js";
+import { Balken, Kaestchen, formatZahl, tageWort } from "../teile/teile.js";
 
 const kurz = (m) => formatUhr(m).replace(/^0/, "");
 const ABEND = 20 * 60;                          // ab dann räumt der Abendabschluss auf, nicht "Neu anordnen"
@@ -54,6 +55,15 @@ function Gewohnheiten({ daten, heute }) {
   })}</ul>`;
 }
 
+// Nur wenn der Tag leer ist: je Ziel ein Vorschlag, der mit einem Tipp im Kalender steht.
+const Vorschlaege = ({ daten }) => html`<ul class="vorschlaege" aria-label="Für deine Ziele">${aktiveZiele(daten.ziele).map((z) => { const schritt = schritteFuer(z.id, daten.aufgaben)[0];
+  return html`<li key=${z.id}><button type="button" onClick=${() => plane({ schritt, zielId: z.id })}><span><b>${schritt?.titel ?? z.titel}</b>${schritt && html`<small>${z.titel}</small>`}</span><i>Einplanen</i></button></li>`; })}</ul>`;
+
+// Am MacBook unten: wo er bei jedem Ziel steht, damit es nicht aus dem Blick gerät.
+const Zielstreifen = ({ daten, heute }) => html`<ul class="zielstreifen" aria-label="Ziele">${aktiveZiele(daten.ziele).slice(0, 3).map((z) => { const l = zielLage(z, Object.values(daten.wochen), heute); const dieseWoche = daten.wochen[wochenKey(heute)]?.ziele?.find((x) => x.zielId === z.id);
+  return html`<li key=${z.id}><button type="button" onClick=${() => setzeUi({ ziel: z.id })}><b>${z.titel}</b><${Balken} anteil=${l.anteil} soll=${l.sollAnteil} />
+    <span class="meta">${formatZahl(l.ist)} von ${formatZahl(z.ziel)} ${z.einheit}</span>${dieseWoche && html`<span class="meta">${dieseWoche.erledigt ? html`<s>${dieseWoche.text}</s>` : dieseWoche.text}</span>`}</button></li>`; })}</ul>`;
+
 const Hinweis = ({ text, knopf, tu }) => html`<div class="hinweis"><span>${text}</span><button type="button" class="kontur" onClick=${tu}>${knopf}</button></div>`;
 
 export function Heute({ daten, schmal, heute, jetztMin, jetztId, klemmt }) {
@@ -74,6 +84,8 @@ export function Heute({ daten, schmal, heute, jetztMin, jetztId, klemmt }) {
   const quartal = quartalFaellig(lage);
   const woche = wocheFaellig(lage);
   const plan = jahresplanStand(daten);
+  const leer = !liste.length && abendOffen;
+  const platz = leer && naechsterPlatz({ dauer: 50, ab: heute, heute, jetztMin, daten });
 
   // Höchstens ein Hinweis, der dringendste zuerst.
   const hinweis = () => {
@@ -94,10 +106,12 @@ export function Heute({ daten, schmal, heute, jetztMin, jetztId, klemmt }) {
         <p class="gross">${liste.length ? "Erledigt." : "Heute ist nichts geplant."}</p>
         ${liste.length > 0 && fokus > 0 && html`<p class="unter">${formatDauer(fokus)} Fokus.</p>`}
         ${!abendOffen && morgenErste && html`<p class="unter">Morgen um ${kurz(morgenErste.von)}: ${morgenErste.titel}.</p>`}
+        ${platz && html`<p class="unter">Der nächste freie Platz ist ${platz.datum === heute ? "heute" : platz.datum === morgen ? "morgen" : `am ${formatTag(platz.datum)}`} um ${kurz(platz.von)}.</p>`}
         ${abendOffen && html`<div class="handlung">${liste.length || jetztMin >= ABEND
           ? html`<button type="button" class="knopf" onClick=${abend}>Tag abschließen</button>`
           : html`<button type="button" class="knopf" onClick=${() => oeffneNeu()}>Planen</button>`}</div>`}
       </div>`}
+      ${leer && html`<${Vorschlaege} daten=${daten} />`}
       <ul class="danach">
         ${gezeigt.map((a) => html`<li key=${a.id} class=${a.status === "erledigt" ? "fertig" : ""}>
           <${Kaestchen} an=${a.status === "erledigt"} name=${a.titel} tu=${() => hake(a.id)} />
@@ -107,7 +121,7 @@ export function Heute({ daten, schmal, heute, jetztMin, jetztId, klemmt }) {
       <div class="dazureihe">${liste.length > 0 && html`<button type="button" class="leise dazu" onClick=${() => oeffneNeu()}>+ Aufgabe</button>`}
         ${!Object.keys(daten.gewohnheiten).length && html`<button type="button" class="leise dazu" onClick=${() => zeige({ art: "gewohnheit", id: "neu" })}>+ Gewohnheit</button>`}</div>
       <${Gewohnheiten} daten=${daten} heute=${heute} />
-      <div class="unten">${hinweis()}</div>
+      <div class="unten">${!schmal && !leer && html`<${Zielstreifen} daten=${daten} heute=${heute} />`}${hinweis()}</div>
     </div>
     ${!schmal && html`<div class="rechts"><${Raster} tage=${[heute]} daten=${daten} entwurf=${daten.ui.entwurf} heute=${heute} jetztMin=${jetztMin} jetztId=${jetztId} kopf=${false} /></div>`}
   </section>`;

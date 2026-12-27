@@ -23,7 +23,7 @@ export function Stand({ ziel, wert }) {
     : html`<button type="button" class="stand" aria-label=${`${formatZahl(wert)} ${ziel.einheit}, ändern`} onClick=${() => setText(formatZahl(wert))}><b>${formatZahl(wert)}</b>${von}</button>`;
 }
 
-function Wochenziel({ ziel, woche, eintrag }) {
+export function Wochenziel({ ziel, woche, eintrag }) {
   const [text, setText] = useState(null);
   const sichere = (e) => { e.preventDefault(); if (text != null) setzeWochenziel(woche, ziel.id, { text: text.trim() }); setText(null); };
   return html`<div class="diese"><span>Diese Woche</span><form onSubmit=${sichere}>
@@ -34,7 +34,7 @@ function Wochenziel({ ziel, woche, eintrag }) {
   </form></div>`;
 }
 
-export function Ziele({ daten, heute }) {
+export function Ziele({ daten, schmal, heute }) {
   const ziele = aktiveZiele(daten.ziele);
   const ruhende = Object.values(daten.ziele).filter((z) => z.ruht);
   const wochen = Object.values(daten.wochen);
@@ -44,6 +44,11 @@ export function Ziele({ daten, heute }) {
     <h1 class="titel">2027</h1>
     <ul>${ziele.map((z) => {
       const l = zielLage(z, wochen, heute);
+      const eintrag = daten.wochen[woche]?.ziele?.find((x) => x.zielId === z.id);
+      // Am Handy nur, was man auf einen Blick braucht. Alles andere steht auf der Zielseite.
+      if (schmal) return html`<li key=${z.id}><button type="button" class="kompakt" onClick=${() => setzeUi({ ziel: z.id })}>
+        <span class="zieltitel">${z.titel}</span><span class="kurzstand"><b>${formatZahl(l.ist)}</b> von ${formatZahl(z.ziel)}</span>
+        <${Balken} anteil=${l.anteil} soll=${l.sollAnteil} />${eintrag && html`<span class=${`meta ${eintrag.erledigt ? "durch" : ""}`}>${eintrag.text}</span>`}</button></li>`;
       return html`<li key=${z.id}>
         <${Stand} ziel=${z} wert=${l.ist} />
         <div class="mitte">
@@ -52,7 +57,7 @@ export function Ziele({ daten, heute }) {
           <${Balken} anteil=${l.anteil} soll=${l.sollAnteil} />
           <p class="meta">Soll heute ${formatZahl(l.soll)}. ${l.etappe.name} ${formatZahl(l.etappe.wert)} bis ${l.etappe.bis}</p>
         </div>
-        <${Wochenziel} ziel=${z} woche=${woche} eintrag=${daten.wochen[woche]?.ziele?.find((x) => x.zielId === z.id)} />
+        <${Wochenziel} ziel=${z} woche=${woche} eintrag=${eintrag} />
       </li>`;
     })}</ul>
     ${ruhende.map((z) => html`<button type="button" class="leise ruht" key=${z.id} onClick=${() => setzeUi({ ziel: z.id })}>${z.titel} ruht</button>`)}

@@ -1,14 +1,15 @@
 // Alles zu einem Ziel: Zahl, Quartale mit Meilensteinen, nächste Schritte und das ganze Warum.
 import { html, useState } from "../preact.js";
-import { aendereEntwurf, hake, jetztMin, oeffne } from "../aktionen.js";
-import { lasseRuhen, neuerSchritt, schliesse, setzeMeilensteine, zeige } from "../aktionen-mehr.js";
+import { hake, oeffne, sichereZiel } from "../aktionen.js";
+import { lasseRuhen, neuerSchritt, plane, schliesse, setzeMeilensteine, zeige } from "../aktionen-mehr.js";
 import { setzeUi } from "../store.js";
-import { naechsterPlatz } from "../logik/kalender.js";
+import { wochenKey } from "../logik/datum.js";
+import { schritteFuer } from "../logik/kalender.js";
 import { TIEFE } from "../logik/fragen.js";
 import { zielLage } from "../logik/lage.js";
 import { QUARTALE, etappeVon, quartalAm } from "../logik/rueckblick.js";
 import { Balken, Chip, Kaestchen, formatZahl } from "../teile/teile.js";
-import { Stand } from "./ziele.js";
+import { Stand, Wochenziel } from "./ziele.js";
 
 function Dazu({ platzhalter, tu }) {
   const [text, setText] = useState("");
@@ -23,15 +24,11 @@ export function Zielseite({ id, daten, heute }) {
   const q = QUARTALE[nr - 1];
   const l = zielLage(z, Object.values(daten.wochen), heute);
   const steine = z.quartale?.[nr]?.meilensteine ?? [];
-  const schritte = Object.values(daten.aufgaben).filter((a) => a.zielId === id && a.status === "offen" && !a.datum).sort((a, b) => (a.erstellt < b.erstellt ? -1 : 1));
+  const schritte = schritteFuer(id, daten.aufgaben);
+  const woche = wochenKey(heute);
   const antworten = Object.entries(TIEFE).filter(([k]) => z.tiefe?.[k]);
-  const plane = (a) => {
-    oeffne({ art: "aufgabe", id: a.id });
-    const platz = naechsterPlatz({ dauer: a.dauerMin, ab: heute, heute, jetztMin: jetztMin(), daten });
-    if (platz) aendereEntwurf(platz);
-  };
   return html`<section class="zielseite" aria-label=${z.titel}>
-    <button type="button" class="leise" onClick=${schliesse}>Alle Ziele</button>
+    <button type="button" class="leise" onClick=${schliesse}>Zurück</button>
     <h1 class="titel">${z.titel}</h1>
     ${z.warum && html`<p class="unter">${z.warum}</p>`}
     <div class="zweispaltig"><div>
@@ -44,14 +41,15 @@ export function Zielseite({ id, daten, heute }) {
         <span class="was">${m.text}</span><button type="button" class="leise" aria-label=${`${m.text} entfernen`} onClick=${() => setzeMeilensteine(z, nr, steine.filter((x) => x !== m))}>Weg</button></li>`)}</ul>
       ${steine.length < 3 && html`<${Dazu} key=${nr} platzhalter="+ Meilenstein" tu=${(text) => setzeMeilensteine(z, nr, [...steine, { text, erledigt: false }])} />`}
     </div><div>
+      <${Wochenziel} ziel=${z} woche=${woche} eintrag=${daten.wochen[woche]?.ziele?.find((x) => x.zielId === id)} />
       <p class="wort">Nächste Schritte</p>
-      <ul class="danach steine">${schritte.map((a) => html`<li key=${a.id}><${Kaestchen} an=${false} name=${a.titel} tu=${() => hake(a.id)} /><button type="button" class="was" onClick=${() => oeffne({ art: "aufgabe", id: a.id })}>${a.titel}</button><button type="button" class="leise" onClick=${() => plane(a)}>Einplanen</button></li>`)}</ul>
+      <ul class="danach steine">${schritte.map((a) => html`<li key=${a.id}><${Kaestchen} an=${false} name=${a.titel} tu=${() => hake(a.id)} /><button type="button" class="was" onClick=${() => oeffne({ art: "aufgabe", id: a.id })}>${a.titel}</button><button type="button" class="leise" onClick=${() => plane({ schritt: a })}>Einplanen</button></li>`)}</ul>
       <${Dazu} platzhalter="+ Schritt" tu=${(titel) => neuerSchritt(id, titel)} />
       ${z.wenn && z.dann && html`<p class="wort">Wenn es schwer wird</p><p>Wenn ${z.wenn}, dann ${z.dann}.</p>`}
-      ${z.klein && html`<p class="wort">An schlechten Tagen, 10 Minuten</p><p>${z.klein}</p>`}
+      <p class="wort">An schlechten Tagen, 10 Minuten</p>${z.klein ? html`<p>${z.klein}</p>` : html`<${Dazu} platzhalter="+ Was immer geht" tu=${(klein) => sichereZiel(id, { klein })} />`}
       ${antworten.length > 0 && html`<button type="button" class="leise" aria-expanded=${offen ? "true" : "false"} onClick=${() => setOffen(!offen)}>${offen ? "Antworten zuklappen" : "Dein ganzes Warum lesen"}</button>
         ${offen && html`<dl class="lesen">${antworten.map(([k, f]) => html`<div key=${k}><dt>${f}</dt><dd>${z.tiefe[k]}</dd></div>`)}</dl>`}`}
-      ${!z.tiefe?.fertig && html`<div class="handlung"><button type="button" class="kontur" onClick=${() => zeige({ art: "tiefe", id })}>Warum vertiefen</button><span class="meta">10 Minuten</span></div>`}
+      ${!z.tiefe?.fertig && html`<div class="handlung"><button type="button" class="kontur" onClick=${() => zeige({ art: "tiefe", id })}>Warum vertiefen</button><span class="meta">7 Fragen, 10 Minuten</span></div>`}
     </div></div>
     <div class="fuss"><button type="button" class="leise" onClick=${() => setzeUi({ zielform: id })}>Bearbeiten</button>
       ${z.tiefe?.fertig && html`<button type="button" class="leise" onClick=${() => zeige({ art: "tiefe", id })}>Antworten ändern</button>`}

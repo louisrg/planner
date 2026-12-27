@@ -1,9 +1,9 @@
 // Aktionen für Gewohnheiten, Rückblicke, Jahresplanung, Abend und Neustart.
 // Auch hier gilt: eine Handlung, ein Stapel, und ein Dokument kommt darin nur einmal neu vor.
 import { ZU, setzeUi, speicher, zeigeAnsicht, zustand } from "./store.js";
-import { aendern, alsErledigt, heute, hinaus, inTag, inWoche, jetztMin, setzen, speichere, stempel } from "./aktionen.js";
+import { aendereEntwurf, aendern, alsErledigt, heute, hinaus, inTag, inWoche, jetztMin, oeffne, oeffneNeu, setzen, speichere, stempel } from "./aktionen.js";
 import { nachbarWoche, plusTage, tageDerWoche, wochenKey } from "./logik/datum.js";
-import { gibPlaetze } from "./logik/kalender.js";
+import { gibPlaetze, naechsterPlatz } from "./logik/kalender.js";
 import { bilanz } from "./logik/rechnen.js";
 import { aktiveZiele, etappenVorschlag } from "./logik/lage.js";
 import { QUARTALE } from "./logik/rueckblick.js";
@@ -238,3 +238,12 @@ export const weiterOhneNeustart = () => speichere([aendern("profil", { letzteAkt
 // Die Zahlen einer geladenen Woche, auch wenn ihre Bilanz noch nie gespeichert wurde.
 export const zahlenDerWoche = (woche, daten) => (daten.fenster.includes(woche)
   ? bilanz(woche, Object.values(daten.aufgaben), Object.values(daten.tage), daten.profil, daten.wochen[woche]) : daten.wochen[woche]?.bilanz);
+
+// Öffnet eine Aufgabe am nächsten freien Platz: den vorgemerkten Schritt oder eine neue für das Ziel.
+export function plane({ schritt = null, zielId = null }) {
+  const platz = naechsterPlatz({ dauer: schritt?.dauerMin ?? 50, ab: heute(), heute: heute(), jetztMin: jetztMin(), daten: zustand });
+  if (!schritt) return oeffneNeu({ zielId, ...platz });
+  oeffne({ art: "aufgabe", id: schritt.id });
+  if (platz) aendereEntwurf(platz);
+  return undefined;
+}

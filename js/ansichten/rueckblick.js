@@ -4,7 +4,7 @@ import { schliesse, ueberspringe, zeige } from "../aktionen-mehr.js";
 import { formatSpanne, formatTag, plusTage, tageDerWoche, wochenKey, wochenNummer } from "../logik/datum.js";
 import { JAHR, LEBEN, QUARTAL, WOCHE } from "../logik/fragen.js";
 import { QUARTALE, quartalAm, quartalFaellig, wocheFaellig, wocheMachbar } from "../logik/rueckblick.js";
-import { jahresplanStand } from "../ablaeufe/jahr.js";
+import { Teile, jahresplanStand } from "../ablaeufe/jahr.js";
 import { wochenZeilen } from "../ablaeufe/woche.js";
 import { quartalsZahlen } from "../ablaeufe/quartal.js";
 import { Zahlen } from "../ablaeufe/gefuehrt.js";
@@ -12,7 +12,7 @@ import { Zahlen } from "../ablaeufe/gefuehrt.js";
 const wochenName = (w) => `Woche ${wochenNummer(w)}`;
 const quartalsName = (id) => `Quartal ${id.slice(-1)}`;
 
-export function Rueckblick({ daten, heute }) {
+export function Rueckblick({ daten, schmal, heute }) {
   const lage = { heute, profil: daten.profil, rueckblicke: daten.rueckblicke, wochen: daten.wochen };
   const machbar = wocheMachbar(lage);
   const quartal = quartalFaellig(lage);
@@ -28,6 +28,7 @@ export function Rueckblick({ daten, heute }) {
 
   return html`<section class="rueckblick" aria-label="Rückblick">
     <h1 class="titel">Rückblick</h1>
+    <div class="zweispaltig"><div>
     <ul class="dran">
       <li><div><b>Woche</b><p>${machbar ? `${formatSpanne(machbar)}, etwa 10 Minuten` : `wieder ab ${formatTag(naechsterSonntag > heute ? plusTage(naechsterSonntag, -2) : plusTage(naechsterSonntag, 5))}`}</p></div>
         ${machbar && html`<div class="handlung">${faellig === "woche" && html`<button type="button" class="leise" onClick=${() => ueberspringe(machbar, "woche")}>Überspringen</button>`}${knopf(faellig === "woche", start(machbar), () => zeige({ art: "woche", id: machbar }))}</div>`}</li>
@@ -36,8 +37,10 @@ export function Rueckblick({ daten, heute }) {
       <li><div><b>Jahr 2027</b><p>${planOffen ? `${plan.fertig} von ${plan.von} Teilen fertig` : "geplant"}</p></div>
         <div class="handlung">${planOffen ? knopf(!faellig, plan.fertig ? "Weiter planen" : "Jahr planen", () => zeige({ art: "jahresplan" })) : knopf(false, "Ansehen", () => zeige({ art: "lesen", id: "2027" }))}</div></li>
     </ul>
-    ${fertige.length > 0 && html`<ul class="fertige">${fertige.map((r) => html`<li key=${r.id}><button type="button" onClick=${() => zeige({ art: "lesen", id: r.id })}><b>${r.art === "woche" ? wochenName(r.id) : quartalsName(r.id)}</b>
-      <span>${(r.art === "woche" ? r.antworten.gut || r.antworten.anders : r.antworten.fokus || r.antworten.stolz) || (r.art === "woche" ? formatSpanne(r.id) : "")}</span></button></li>`)}</ul>`}
+    </div><div>
+    ${fertige.length > 0 ? html`<p class="wort">Zum Nachlesen</p><ul class="fertige">${fertige.map((r) => html`<li key=${r.id}><button type="button" onClick=${() => zeige({ art: "lesen", id: r.id })}><b>${r.art === "woche" ? wochenName(r.id) : quartalsName(r.id)}</b>
+      <span>${(r.art === "woche" ? r.antworten.gut || r.antworten.anders : r.antworten.fokus || r.antworten.stolz) || (r.art === "woche" ? formatSpanne(r.id) : "")}</span></button></li>`)}</ul>` : !schmal && html`<p class="wort">${planOffen ? "Was zur Jahresplanung gehört" : "Dein Jahr 2027"}</p><${Teile} daten=${daten} />`}
+    </div></div>
   </section>`;
 }
 

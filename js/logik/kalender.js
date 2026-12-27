@@ -60,6 +60,10 @@ export const aufgabenDesTages = (datum, aufgaben) => Object.values(aufgaben)
   .filter((a) => a.datum === datum && a.von != null && a.status !== "gestrichen")
   .sort((a, b) => a.von - b.von || (a.id < b.id ? -1 : 1));
 
+// Was für ein Ziel vorgemerkt ist, aber noch keinen Tag hat.
+export const schritteFuer = (zielId, aufgaben) => Object.values(aufgaben)
+  .filter((a) => a.zielId === zielId && a.status === "offen" && !a.datum).sort((a, b) => (a.erstellt < b.erstellt ? -1 : 1));
+
 // Offene Aufgaben ohne Zeit. In der laufenden Woche auch die aus früheren Wochen.
 export const ohneZeit = (woche, laufend, aufgaben) => Object.values(aufgaben)
   .filter((a) => a.status === "offen" && a.datum == null

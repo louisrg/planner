@@ -23,13 +23,20 @@ export function jahresplanStand(daten) {
 }
 export const oeffneTeil = (t) => zeige(t.zielId ? { art: "tiefe", id: t.zielId, zurueck: "jahresplan" } : { art: "teil", id: t.id });
 
+// Die Liste der Teile. Fertige haben einen Haken, der nächste ist markiert.
+export function Teile({ daten, marke = false }) {
+  const teile = alleTeile(daten);
+  const dran = marke && teile.find((t) => !istFertig(t, daten));
+  return html`<ol class="teile">${teile.map((t) => html`<li key=${t.id}><button type="button" onClick=${() => oeffneTeil(t)}><span>${t.titel}</span>${istFertig(t, daten) ? html`<${Symbol} name="haken" />` : t === dran ? html`<span class="marker">jetzt</span>` : ""}</button></li>`)}</ol>`;
+}
+
 export function Jahresplan({ daten }) {
   const teile = alleTeile(daten);
   const dran = teile.find((t) => !istFertig(t, daten));
   return html`<section class="ablauf" aria-label="Jahresplanung">
     <h1 class="titel">Dein Jahr 2027</h1>
     <p class="unter">${dran ? "Jeder Teil dauert 5 bis 10 Minuten. Mach einen oder alle, deine Antworten bleiben stehen." : "Alle Teile sind fertig. Tipp auf einen, um ihn zu lesen oder zu ändern."}</p>
-    <ol class="teile">${teile.map((t) => html`<li key=${t.id}><button type="button" onClick=${() => oeffneTeil(t)}><span>${t.titel}</span>${istFertig(t, daten) ? html`<${Symbol} name="haken" />` : t === dran ? html`<span class="marker">jetzt</span>` : ""}</button></li>`)}</ol>
+    <${Teile} daten=${daten} marke=${true} />
     <div class="fuss"><button type="button" class="leise" onClick=${schliesse}>Zurück</button>
       ${dran && html`<button type="button" class="knopf" onClick=${() => oeffneTeil(dran)}>${dran === teile[0] ? "Anfangen" : "Weiter"}</button>`}</div>
   </section>`;
