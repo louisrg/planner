@@ -10,7 +10,7 @@
 // beiDaten bekommt { daten, bestaetigt }. daten ist bei "profil" und "timer" ein Objekt
 // oder null, bei Sammlungen eine Liste, in der jeder Eintrag seine id trägt.
 
-const EINZELN = ["profil", "timer"];
+const EINZELN = ["profil", "timer", "google", "abgleich"];
 const SCHLUESSEL = "planner.lokal.v1";
 
 const PRUEFE = {

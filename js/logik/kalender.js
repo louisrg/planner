@@ -15,14 +15,32 @@ export function findetStatt(termin, datum, ferien = false) {
     && (!termin.ab || datum >= termin.ab) && (!termin.bis || datum <= termin.bis);
 }
 
-export function termineAm(datum, { termine, wochen }) {
+// Die Termine aus Google Kalender kommen als Text in einem Dokument. Einmal zerlegt, dann nach Tag.
+const zerlegt = new WeakMap();
+function googleAm(datum, google) {
+  if (!google) return [];
+  if (!zerlegt.has(google)) {
+    const tage = {};
+    for (const t of JSON.parse(google.json)) (tage[t.datum] ??= []).push(t);
+    zerlegt.set(google, tage);
+  }
+  return zerlegt.get(google)[datum] ?? [];
+}
+
+export function termineAm(datum, { termine, wochen, google }) {
   const ferien = Boolean(wochen[wochenKey(datum)]?.ferien);
-  return Object.values(termine)
+  const eigene = Object.values(termine)
     .filter((t) => findetStatt(t, datum, ferien))
     .map((t) => ({
       id: `${t.id}@${datum}`, quelleId: t.id, art: "termin", titel: t.titel, datum,
-      von: t.von, dauer: t.dauerMin, ganztags: Boolean(t.ganztags), fremd: t.quelle === "google",
+      von: t.von, dauer: t.dauerMin, ganztags: Boolean(t.ganztags),
     }));
+  // Steht derselbe Termin in beiden Kalendern, zeigt der Planner ihn nur einmal.
+  const doppelt = (t) => eigene.some((e) => e.titel === t.titel && e.von === t.von && e.dauer === t.dauerMin);
+  return [...eigene, ...googleAm(datum, google).filter((t) => !doppelt(t)).map((t) => ({
+    id: `google:${t.id}`, quelleId: null, art: "termin", titel: t.titel, datum,
+    von: t.von, dauer: t.dauerMin, ganztags: t.ganztags, fremd: true,
+  }))];
 }
 
 const alsBlock = (a) => ({

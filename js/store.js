@@ -13,6 +13,7 @@ const leer = () => ({
   fehler: null,           // { nochmal } nach einem fehlgeschlagenen Schreibvorgang
   laedtNoch: false,       // eine Aktion kam, bevor die Daten da waren
   profil: null, timer: null, ziele: {}, wochen: {}, aufgaben: {}, tage: {}, termine: {},
+  google: null,           // { json, stand }: Termine aus Google Kalender, geschrieben vom Abgleich (google/)
   fenster: [],            // Wochen, deren Aufgaben und Tage geladen sind
   ui: {
     ansicht: ausHash(),
@@ -110,9 +111,9 @@ export function starte(neuerSpeicher) {
   speicher = neuerSpeicher;
   const fenster = wochenUm(null);
   zustand = { ...leer(), fenster };
-  bestaetigt = { profil: false, timer: false, ziele: false, wochen: false, termine: false, aufgaben: false, tage: false };
+  bestaetigt = { profil: false, timer: false, ziele: false, wochen: false, termine: false, google: false, aufgaben: false, tage: false };
   warteAufDaten();
-  for (const pfad of ["profil", "timer", "ziele", "wochen", "termine"]) abonniere(pfad, { pfad });
+  for (const pfad of ["profil", "timer", "ziele", "wochen", "termine", "google"]) abonniere(pfad, { pfad });
   for (const pfad of ["aufgaben", "tage"]) abonniere(pfad, { pfad, wo: [["woche", "in", fenster]] });
 }
 

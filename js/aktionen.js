@@ -59,6 +59,10 @@ function speichere(schritte, { aktiv = false } = {}) {
 
   const alle = [...schritte];
   if (aktiv && zustand.profil.letzteAktivitaet !== heute()) alle.push(aendern("profil", { letzteAktivitaet: heute() }));
+  // Sagt dem Abgleich mit Google Kalender, dass es etwas Neues gibt.
+  if (alle.some(({ pfad, daten }) => /^(aufgaben|termine)\//.test(pfad) || (pfad.startsWith("wochen/") && daten && "ferien" in daten))) {
+    alle.push(setzen("abgleich", { geaendert: Date.now() }));
+  }
   let neu = wendeAn(zustand, alle);
   for (const w of wochen) {
     const b = bilanz(w, Object.values(neu.aufgaben), Object.values(neu.tage), neu.profil, neu.wochen[w]);
@@ -95,7 +99,8 @@ export const oeffneNeu = (felder = {}) => {
 };
 
 export function oeffne(block) {
-  if (block.art === "termin") {
+  if (block.fremd) setzeUi({ entwurf: { ...block, neu: false } });
+  else if (block.art === "termin") {
     const t = zustand.termine[block.quelleId];
     setzeUi({ entwurf: { ...block, neu: false, wochentage: t.wochentage ?? null, schulzeit: Boolean(t.schulzeit) } });
   } else {
