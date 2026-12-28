@@ -28,6 +28,7 @@ export function Kalender({ daten, schmal, heute, jetztMin, jetztId, klemmt }) {
         ${zurueck ? html`<span class="meldung" role="status">${zurueck.text} <button type="button" class="leise" onClick=${macheRueckgaengig}>Rückgängig</button></span>`
           : klemmt > 0 && woche === laufend && html`<button type="button" class="kontur" onClick=${ordne}>Neu anordnen</button>`}
         ${woche !== laufend && html`<button type="button" class="leise" onClick=${() => zeige(heute)}>Diese Woche</button>`}
+        ${!schmal && html`<span class="ferien">${[["ferien", "Ferienwoche"], ["klausur", "Klausurwoche"]].map(([k, wort]) => html`<${Chip} key=${k} an=${w?.[k]} tu=${() => setzeWochenart(woche, w?.[k] ? null : k)}>${wort}<//>`)}</span>`}
         <button type="button" class="leise" onClick=${() => setzeUi({ jahr: true, entwurf: null })}>Jahr</button>
         <button type="button" class="pfeil" aria-label="Vorige Woche" onClick=${() => zeige(plusTage(tag, -7))}><${Symbol} name="links" /></button>
         <button type="button" class="pfeil" aria-label="Nächste Woche" onClick=${() => zeige(plusTage(tag, 7))}><${Symbol} name="rechts" /></button>
@@ -38,7 +39,6 @@ export function Kalender({ daten, schmal, heute, jetztMin, jetztId, klemmt }) {
       ohneZeit=${lose.slice(0, LOSE)}>
       ${lose.length > LOSE && html`<span>und ${lose.length - LOSE} weitere bei den Zielen</span>`}
       ${leer && html`<span>${schmal ? "Tippe" : "Klick"} auf eine freie Stelle, um etwas einzutragen.</span>`}
-      ${!schmal && html`<span class="ferien">${[["ferien", "Ferienwoche"], ["klausur", "Klausurwoche"]].map(([k, wort]) => html`<${Chip} key=${k} an=${w?.[k]} tu=${() => setzeWochenart(woche, w?.[k] ? null : k)}>${wort}<//>`)}</span>`}
     <//>
   </section>`;
 }

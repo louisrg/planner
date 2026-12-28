@@ -8,9 +8,20 @@ import { Teile, jahresplanStand } from "../ablaeufe/jahr.js";
 import { wochenZeilen } from "../ablaeufe/woche.js";
 import { quartalsZahlen } from "../ablaeufe/quartal.js";
 import { Zahlen } from "../ablaeufe/gefuehrt.js";
+import { leiste } from "../logik/lage.js";
+import { Monatsachse } from "../teile/teile.js";
 
 const wochenName = (w) => `Woche ${wochenNummer(w)}`;
 const quartalsName = (id) => `Quartal ${id.slice(-1)}`;
+
+// Das ganze Jahr als Reihe: dunkel sind die Wochen mit Rückblick, ein Tipp öffnet ihn.
+function Wochenreihe({ daten, heute }) {
+  const wochen = leiste("2027-01-04", heute).map((w) => w.woche);
+  const laufend = wochenKey(heute);
+  return html`<div class="wochenreihe"><p class="wort">Wochen mit Rückblick</p><div class="reihe-wochen">${wochen.map((w) => { const r = daten.rueckblicke[w]; const da = r?.am && !r.uebersprungen;
+    return da ? html`<button type="button" key=${w} class="an" title=${`${wochenName(w)}, ${formatSpanne(w)}`} aria-label=${`${wochenName(w)} lesen`} onClick=${() => zeige({ art: "lesen", id: w })} />`
+      : html`<span key=${w} class=${w === laufend ? "laufend" : ""} title=${`${wochenName(w)}, ${formatSpanne(w)}`} />`; })}</div><${Monatsachse} wochen=${wochen} /></div>`;
+}
 
 export function Rueckblick({ daten, schmal, heute }) {
   const lage = { heute, profil: daten.profil, rueckblicke: daten.rueckblicke, wochen: daten.wochen };
@@ -24,6 +35,8 @@ export function Rueckblick({ daten, schmal, heute }) {
   const naechstesQ = quartalAm(heute);
   const fertige = Object.values(daten.rueckblicke).filter((r) => r.am && !r.uebersprungen && r.art !== "jahr").sort((a, b) => (a.am < b.am ? 1 : -1));
   const knopf = (gelb, wort, tu) => html`<button type="button" class=${gelb ? "knopf" : "kontur"} onClick=${tu}>${wort}</button>`;
+  const vorsatz = !schmal && fertige.find((r) => r.art === "woche" && r.antworten.anders);
+  const gezeigt = schmal ? fertige : fertige.slice(0, vorsatz ? 4 : 6);
   const start = (id) => (angefangen(id) ? "Weiter" : "Anfangen");
 
   return html`<section class="rueckblick" aria-label="Rückblick">
@@ -38,9 +51,11 @@ export function Rueckblick({ daten, schmal, heute }) {
         <div class="handlung">${planOffen ? knopf(!faellig, plan.fertig ? "Weiter planen" : "Jahr planen", () => zeige({ art: "jahresplan" })) : knopf(false, "Ansehen", () => zeige({ art: "lesen", id: "2027" }))}</div></li>
     </ul>
     </div><div>
-    ${fertige.length > 0 ? html`<p class="wort">Zum Nachlesen</p><ul class="fertige">${fertige.map((r) => html`<li key=${r.id}><button type="button" onClick=${() => zeige({ art: "lesen", id: r.id })}><b>${r.art === "woche" ? wochenName(r.id) : quartalsName(r.id)}</b>
+    ${vorsatz && html`<p class="wort">Das wolltest du anders machen</p><p class="vorsatz">${vorsatz.antworten.anders}</p>`}
+    ${fertige.length > 0 ? html`<p class="wort">Zum Nachlesen</p><ul class="fertige">${gezeigt.map((r) => html`<li key=${r.id}><button type="button" onClick=${() => zeige({ art: "lesen", id: r.id })}><b>${r.art === "woche" ? wochenName(r.id) : quartalsName(r.id)}</b>
       <span>${(r.art === "woche" ? r.antworten.gut || r.antworten.anders : r.antworten.fokus || r.antworten.stolz) || (r.art === "woche" ? formatSpanne(r.id) : "")}</span></button></li>`)}</ul>` : !schmal && html`<p class="wort">${planOffen ? "Was zur Jahresplanung gehört" : "Dein Jahr 2027"}</p><${Teile} daten=${daten} />`}
     </div></div>
+    ${!schmal && html`<${Wochenreihe} daten=${daten} heute=${heute} />`}
   </section>`;
 }
 

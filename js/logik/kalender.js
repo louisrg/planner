@@ -64,6 +64,11 @@ export const aufgabenDesTages = (datum, aufgaben) => Object.values(aufgaben)
 export const schritteFuer = (zielId, aufgaben) => Object.values(aufgaben)
   .filter((a) => a.zielId === zielId && a.status === "offen" && !a.datum).sort((a, b) => (a.erstellt < b.erstellt ? -1 : 1));
 
+// Die nächste offene Aufgabe eines Ziels: zuerst, was schon im Kalender steht, sonst der älteste vorgemerkte Schritt.
+export const naechsteFuer = (zielId, aufgaben, heute) => Object.values(aufgaben)
+  .filter((a) => a.zielId === zielId && a.status === "offen" && a.von != null && a.datum >= heute)
+  .sort((a, b) => (a.datum === b.datum ? a.von - b.von : a.datum < b.datum ? -1 : 1))[0] ?? schritteFuer(zielId, aufgaben)[0] ?? null;
+
 // Offene Aufgaben ohne Zeit. In der laufenden Woche auch die aus früheren Wochen.
 export const ohneZeit = (woche, laufend, aufgaben) => Object.values(aufgaben)
   .filter((a) => a.status === "offen" && a.datum == null

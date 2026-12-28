@@ -66,6 +66,7 @@ main > section { flex: 1 0 auto; }
 .feld[aria-invalid="true"] { border-color: var(--alarm); }
 .balken { display: block; position: relative; height: 10px; background: var(--linie); }
 .balken i { display: block; height: 100%; background: var(--marker); }
+.balken em { position: absolute; top: 0; width: 2px; height: 100%; margin-left: -1px; background: var(--papier); }
 .balken u { position: absolute; top: -4px; width: 2px; height: 18px; margin-left: -1px; background: var(--tinte); }
 .lage { display: block; flex: none; margin-bottom: 12px; font-size: 15px; color: var(--grau); }
 button.lage { min-height: 44px; font-weight: 600; }
@@ -92,7 +93,8 @@ p.alarm { min-height: 24px; margin-top: 16px; font-size: 15px; }
 .zielstreifen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-bottom: 20px; }
 .zielstreifen button { display: block; width: 100%; } .zielstreifen b { display: block; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zielstreifen .balken { height: 6px; margin: 10px 0; } .zielstreifen .balken u { top: -3px; height: 12px; } .zielstreifen .meta { display: block; margin-top: 2px; }
-@media (hover: hover) { .vorschlaege button:hover i { color: var(--tinte); } .zielstreifen button:hover b { text-decoration: underline; text-underline-offset: 3px; } }
+@media (hover: hover) { .steine li .leise[aria-label] { opacity: 0; } .steine li:hover .leise, .steine li .leise:focus-visible { opacity: 1; } .reihe-wochen .an:hover { outline: 2px solid var(--tinte); outline-offset: 1px; }
+  .vorschlaege button:hover i { color: var(--tinte); } .zielstreifen button:hover b { text-decoration: underline; text-underline-offset: 3px; } }
 .hinweis { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px; border-top: 1px solid var(--linie); font-size: 15px; }
 .feld.kurz { width: 88px; height: 36px; text-align: right; font-variant-numeric: tabular-nums; }
 .feld.steht { border-color: transparent; font-weight: 600; }
@@ -129,7 +131,7 @@ p.alarm { min-height: 24px; margin-top: 16px; font-size: 15px; }
 .block b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .block span { display: block; opacity: 0.75; font-variant-numeric: tabular-nums; }
 .block.klein > div { padding-block: 0; display: flex; align-items: center; }
-.block.klein span { display: none; }
+.block.klein span { display: none; } .raster:not(.einzeln) .block.klein b { font-size: 12px; line-height: 1; }
 .raster:not(.einzeln) .block.kurz span { display: none; }
 .raster:not(.einzeln) .block.kurz > div { padding-block: 3px; }
 .block.termin > div { background: var(--termin); color: var(--grau); }
@@ -144,7 +146,7 @@ p.alarm { min-height: 24px; margin-top: 16px; font-size: 15px; }
 .ablage { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding-top: 12px; font-size: 15px; color: var(--grau); }
 .lose { min-height: 36px; padding: 0 12px; border-radius: 4px; background: var(--block); color: var(--tinte); font-weight: 600; cursor: grab; }
 .lose small { font-size: 13px; font-weight: 400; color: var(--grau); }
-.ferien { margin-left: auto; } .ferien .chip[aria-pressed="false"] { color: var(--grau); }
+.ferien { display: flex; gap: 4px; margin-right: 12px; } .ferien .chip[aria-pressed="false"] { color: var(--grau); border-color: transparent; }
 .tagwahl { display: flex; margin-bottom: 16px; }
 .tagwahl button { flex: 1; padding: 6px 0; border-radius: 6px; text-align: center; font-size: 13px; color: var(--grau); }
 .tagwahl b { display: block; font-size: 17px; color: var(--tinte); }
@@ -169,16 +171,20 @@ p.alarm { min-height: 24px; margin-top: 16px; font-size: 15px; }
 
 /* ---------- Ziele ---------- */
 .ziele ul { margin-top: 24px; }
-.ziele li { display: grid; grid-template-columns: 200px minmax(0, 1fr) minmax(200px, 260px); gap: 48px; padding: 36px 0; border-top: 1px solid var(--linie); align-items: start; }
+.ziele li { display: grid; grid-template-columns: 180px minmax(0, 1fr) minmax(220px, 320px); gap: clamp(32px, 4vw, 56px); padding: 32px 0; border-top: 1px solid var(--linie); align-items: start; }
 .stand { display: block; } .stand span { display: block; margin-top: 12px; color: var(--grau); }
 .stand b, .zahlfeld { display: block; font-size: 96px; line-height: 0.86; font-variant-numeric: tabular-nums; }
 .zahlfeld { width: 100%; height: 83px; padding: 0; border: 0; border-bottom: 2px solid var(--tinte); border-radius: 0; background: none; color: inherit; font-family: inherit; }
 .zahlfeld:focus { outline: none; }
 .zieltitel { font-size: 22px; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; }
-.mitte p:not(.meta) { color: var(--grau); margin-top: 4px; } .mitte .balken { margin: 24px 0 12px; }
+.mitte p:not(.meta) { color: var(--grau); margin-top: 4px; } .mitte .balken { height: 14px; margin: 24px 0 12px; } .mitte .balken u { height: 22px; }
+.mitte .meta { font-size: 15px; }
 .diese > span { font-size: 15px; color: var(--grau); }
 .diese form { display: flex; align-items: center; gap: 12px; min-height: 44px; margin-top: 4px; }
 .diese form > button:not(.kaestchen) { min-height: 44px; }
+.naechstes { margin-top: 12px; } .naechstes > span { font-size: 15px; color: var(--grau); }
+.naechstes button { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; min-height: 36px; padding-top: 6px; overflow-wrap: anywhere; } .naechstes small { flex: none; }
+.link { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .durch { color: var(--grau); text-decoration: line-through; }
 
 /* ---------- Abläufe ---------- */
@@ -236,9 +242,10 @@ main > .ablauf { max-width: 600px; padding-top: 32px; }
 .gewohnheiten .fertig .was { color: var(--grau); } .streak { font-size: 15px; color: var(--grau); font-variant-numeric: tabular-nums; } .streak b { color: var(--tinte); }
 
 /* ---------- Zielseite ---------- */
-.zielseite .titel { font-size: 44px; margin-top: 8px; overflow-wrap: anywhere; } .zielseite > .unter { margin-top: 12px; max-width: 700px; }
+.zielkopf { display: flex; justify-content: space-between; gap: 16px; } .zielkopf span { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 20px; }
+.zielseite .titel { font-size: 44px; margin-top: 4px; overflow-wrap: anywhere; } .zielseite > .unter { margin-top: 12px; max-width: 700px; }
 .zweispaltig { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px clamp(40px, 7vw, 96px); margin-top: 40px; }
-.zielseite .balken { margin: 24px 0 12px; } .chips.quartale { margin-top: 32px; }
+.zielseite .balken { height: 14px; margin: 24px 0 12px; } .zielseite .balken u { height: 22px; } .chips.quartale { margin-top: 32px; }
 .quartalszahl b { font-size: 28px; font-stretch: var(--anzeige-breite); }
 .danach.steine { margin-top: 12px; max-width: none; } .danach.steine li { grid-template-columns: 22px minmax(0, 1fr) auto; }
 .steine .was { display: flex; align-items: center; } .was.breit { grid-column: 2 / -1; }
@@ -249,6 +256,9 @@ main > .ablauf { max-width: 600px; padding-top: 32px; }
 .rueckblick .zweispaltig { margin-top: 32px; } .rueckblick .wort { margin: 0 0 12px; } .rueckblick .teile { margin: 0; } .rueckblick .teile button { min-height: 48px; font-weight: 400; }
 .dran li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 24px 0; border-top: 1px solid var(--linie); }
 .dran b { font-size: 22px; } .dran p { color: var(--grau); } .dran .handlung { margin: 0; }
+.vorsatz { margin-bottom: 40px; font-size: 32px; line-height: 1.15; font-weight: 700; font-stretch: var(--anzeige-breite); letter-spacing: -0.01em; text-wrap: balance; overflow-wrap: anywhere; }
+.wochenreihe { margin-top: 48px; } .reihe-wochen { display: flex; margin-top: 12px; } .reihe-wochen > * { flex: 1 1 0; height: 28px; margin-right: 3px; border-radius: 2px; background: var(--linie); }
+.reihe-wochen .an { background: var(--tinte); } .reihe-wochen .laufend { background: var(--marker); }
 .fertige { border-top: 1px solid var(--linie); }
 .fertige button { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 16px; width: 100%; min-height: 52px; align-items: center; border-bottom: 1px solid var(--linie); }
 .fertige span { color: var(--grau); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -289,6 +299,10 @@ main > .ablauf { max-width: 600px; padding-top: 32px; }
   .weit main:has(> .heute) { padding: 20px 64px 12px; }
   .weit .jetztteil { margin-top: 32px; } .weit .heute .gross { font-size: 52px; } .weit .heute .unter { margin-top: 12px; } .weit .heute .handlung { margin-top: 20px; }
   .weit .heute .danach { margin-top: 24px; } .weit .heute .danach li, .weit .gewohnheiten li { min-height: 40px; } .weit .vorschlaege { margin-top: 32px; }
+  .weit main:has(> .kalender), .weit main:has(> .verlauf), .weit main:has(> .zielseite) { padding-top: 20px; padding-bottom: 12px; }
+  .weit .ziele ul { margin-top: 16px; } .weit .ziele li { padding: 21px 0; } .weit .gitter { min-height: calc(var(--stunden) * 32px); }
+  .weit .zielseite .titel { font-size: 40px; } .weit .zielseite .zweispaltig { margin-top: 24px; } .weit .zielseite .chips.quartale { margin-top: 24px; } .weit .zielseite .unter { margin-top: 10px; }
+  .weit .verlauf > .chips { margin-top: 16px; } .weit .diagramm { margin-top: 12px; } .weit .reihe-balken { height: 22vh; } .weit .gewaehlte { margin-top: 20px; } .weit .verlauf .zahlen { margin-top: 12px; } .weit .verlauf .zahlen div { padding: 8px 0; } .weit .verlauf .zahlen b { font-size: 22px; }
   .weit .heute:not(.leer) .gewohnheiten { margin-top: 8px; padding-top: 4px; } .weit .unten { padding-top: 20px; } .weit .zielstreifen { margin-bottom: 12px; } .weit .hinweis { min-height: 52px; }
 }
 
@@ -318,7 +332,7 @@ main > .ablauf { max-width: 600px; padding-top: 32px; }
 .schmal .zieltitel { font-size: 15px; } .kurzstand { font-size: 13px; color: var(--grau); font-variant-numeric: tabular-nums; } .kurzstand b { font-size: 17px; color: var(--tinte); }
 .schmal .stand { display: flex; align-items: baseline; gap: 8px; } .schmal .stand b, .schmal .zahlfeld { font-size: 40px; } .schmal .zahlfeld { width: 110px; height: 40px; } .schmal .stand span { margin: 0; }
 .schmal .zweispaltig { grid-template-columns: minmax(0, 1fr); gap: 24px; margin-top: 20px; }
-.schmal .zielseite .titel { font-size: 24px; margin-top: 0; } .schmal .zielseite .balken { height: 8px; margin: 16px 0 8px; } .schmal .chips.quartale { margin-top: 20px; }
+.schmal .zielseite .titel { font-size: 24px; margin-top: 0; } .schmal .zielseite .balken { height: 8px; margin: 16px 0 8px; } .schmal .zielseite .balken u { height: 16px; } .schmal .chips.quartale { margin-top: 20px; }
 .schmal .quartalszahl b, .schmal .zahlen b { font-size: 20px; } .schmal .wort:not(:first-child) { margin-top: 20px; }
 .schmal .chip { font-size: 13px; }
 .schmal .rueckblick .zweispaltig { margin-top: 16px; } .schmal .dran li { padding: 14px 0; } .schmal .dran b { font-size: 17px; } .schmal .dran p { font-size: 13px; }

@@ -6,7 +6,7 @@ import { setzeUi } from "../store.js";
 import { wochenKey } from "../logik/datum.js";
 import { schritteFuer } from "../logik/kalender.js";
 import { TIEFE } from "../logik/fragen.js";
-import { zielLage } from "../logik/lage.js";
+import { abstandWort, zielLage } from "../logik/lage.js";
 import { QUARTALE, etappeVon, quartalAm } from "../logik/rueckblick.js";
 import { Balken, Chip, Kaestchen, formatZahl } from "../teile/teile.js";
 import { Stand, Wochenziel } from "./ziele.js";
@@ -28,13 +28,15 @@ export function Zielseite({ id, daten, heute }) {
   const woche = wochenKey(heute);
   const antworten = Object.entries(TIEFE).filter(([k]) => z.tiefe?.[k]);
   return html`<section class="zielseite" aria-label=${z.titel}>
-    <button type="button" class="leise" onClick=${schliesse}>Zurück</button>
+    <div class="zielkopf"><button type="button" class="leise" onClick=${schliesse}>Zurück</button>
+      <span><button type="button" class="leise" onClick=${() => setzeUi({ zielform: id })}>Bearbeiten</button>
+      <button type="button" class="leise" onClick=${() => lasseRuhen(id, !z.ruht) && schliesse()}>${z.ruht ? "Wieder aufnehmen" : "Ruhen lassen"}</button></span></div>
     <h1 class="titel">${z.titel}</h1>
     ${z.warum && html`<p class="unter">${z.warum}</p>`}
     <div class="zweispaltig"><div>
       <${Stand} ziel=${z} wert=${l.ist} />
-      <${Balken} anteil=${l.anteil} soll=${l.sollAnteil} />
-      <p class="meta">Soll heute ${formatZahl(l.soll)}.</p>
+      <${Balken} anteil=${l.anteil} soll=${l.sollAnteil} etappen=${l.etappenAnteile} />
+      <p class="meta">${abstandWort(l, formatZahl) || `Bis ${l.etappe.bis}: ${formatZahl(l.etappe.wert)}`}</p>
       <div class="chips eng quartale">${QUARTALE.map((x) => html`<${Chip} key=${x.nr} an=${x.nr === nr} tu=${() => setNr(x.nr)}>bis ${x.kurz}<//>`)}</div>
       <p class="unter quartalszahl"><b>${formatZahl(etappeVon(z, nr))}</b> ${z.einheit} bis ${q.kurz}</p>
       <ul class="danach steine">${steine.map((m, i) => html`<li key=${m.text} class=${m.erledigt ? "fertig" : ""}><${Kaestchen} an=${m.erledigt} name=${m.text} tu=${() => setzeMeilensteine(z, nr, steine.map((x, j) => (j === i ? { ...x, erledigt: !x.erledigt } : x)))} />
@@ -48,11 +50,8 @@ export function Zielseite({ id, daten, heute }) {
       ${z.wenn && z.dann && html`<p class="wort">Wenn es schwer wird</p><p>Wenn ${z.wenn}, dann ${z.dann}.</p>`}
       <p class="wort">An schlechten Tagen, 10 Minuten</p>${z.klein ? html`<p>${z.klein}</p>` : html`<${Dazu} platzhalter="+ Was immer geht" tu=${(klein) => sichereZiel(id, { klein })} />`}
       ${antworten.length > 0 && html`<button type="button" class="leise" aria-expanded=${offen ? "true" : "false"} onClick=${() => setOffen(!offen)}>${offen ? "Antworten zuklappen" : "Dein ganzes Warum lesen"}</button>
-        ${offen && html`<dl class="lesen">${antworten.map(([k, f]) => html`<div key=${k}><dt>${f}</dt><dd>${z.tiefe[k]}</dd></div>`)}</dl>`}`}
+        ${offen && html`<dl class="lesen">${antworten.map(([k, f]) => html`<div key=${k}><dt>${f}</dt><dd>${z.tiefe[k]}</dd></div>`)}</dl><button type="button" class="leise" onClick=${() => zeige({ art: "tiefe", id })}>Antworten ändern</button>`}`}
       ${!z.tiefe?.fertig && html`<div class="handlung"><button type="button" class="kontur" onClick=${() => zeige({ art: "tiefe", id })}>Warum vertiefen</button><span class="meta">7 Fragen, 10 Minuten</span></div>`}
     </div></div>
-    <div class="fuss"><button type="button" class="leise" onClick=${() => setzeUi({ zielform: id })}>Bearbeiten</button>
-      ${z.tiefe?.fertig && html`<button type="button" class="leise" onClick=${() => zeige({ art: "tiefe", id })}>Antworten ändern</button>`}
-      <button type="button" class="leise" onClick=${() => lasseRuhen(id, !z.ruht) && schliesse()}>${z.ruht ? "Wieder aufnehmen" : "Ruhen lassen"}</button></div>
   </section>`;
 }

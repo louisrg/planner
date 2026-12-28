@@ -1,9 +1,10 @@
 import { html, useState } from "../preact.js";
-import { zeige } from "../aktionen-mehr.js";
-import { setzeWochenziel, sichereZiel } from "../aktionen.js";
+import { plane, zeige } from "../aktionen-mehr.js";
+import { oeffne, setzeWochenziel, sichereZiel } from "../aktionen.js";
 import { setzeUi, zeigeAnsicht } from "../store.js";
-import { wochenKey } from "../logik/datum.js";
-import { BEREICHE, aktiveZiele, zielLage } from "../logik/lage.js";
+import { formatKurz, formatUhr, wochenKey } from "../logik/datum.js";
+import { naechsteFuer } from "../logik/kalender.js";
+import { BEREICHE, abstandWort, aktiveZiele, zielLage } from "../logik/lage.js";
 import { HOECHSTENS } from "../logik/gewohnheit.js";
 import { Balken, Kaestchen, formatZahl, zahlAusText } from "../teile/teile.js";
 
@@ -34,6 +35,15 @@ export function Wochenziel({ ziel, woche, eintrag }) {
   </form></div>`;
 }
 
+// Was als Nächstes für das Ziel im Kalender steht. Ohne Termin der vorgemerkte Schritt, mit "Einplanen".
+function AlsNaechstes({ ziel, daten, heute }) {
+  const a = naechsteFuer(ziel.id, daten.aufgaben, heute);
+  const wort = a?.datum && (a.datum === heute ? "Heute" : formatKurz(a.datum));
+  return html`<div class="naechstes"><span>Als Nächstes</span>${a?.datum
+    ? html`<button type="button" onClick=${() => oeffne({ art: "aufgabe", id: a.id })}>${a.titel}<small>${wort}, ${formatUhr(a.von).replace(/^0/, "")}</small></button>`
+    : html`<button type="button" onClick=${() => plane({ schritt: a, zielId: ziel.id })}>${a?.titel ?? "Noch nichts geplant"}<small class="link">Einplanen</small></button>`}</div>`;
+}
+
 export function Ziele({ daten, schmal, heute }) {
   const ziele = aktiveZiele(daten.ziele);
   const ruhende = Object.values(daten.ziele).filter((z) => z.ruht);
@@ -54,10 +64,10 @@ export function Ziele({ daten, schmal, heute }) {
         <div class="mitte">
           <button type="button" class="zieltitel" onClick=${() => setzeUi({ ziel: z.id })}>${z.titel}</button>
           ${z.warum && html`<p>${z.warum}</p>`}
-          <${Balken} anteil=${l.anteil} soll=${l.sollAnteil} />
-          <p class="meta">Soll heute ${formatZahl(l.soll)}. ${l.etappe.name} ${formatZahl(l.etappe.wert)} bis ${l.etappe.bis}</p>
+          <${Balken} anteil=${l.anteil} soll=${l.sollAnteil} etappen=${l.etappenAnteile} />
+          <p class="meta">${abstandWort(l, formatZahl)} ${l.etappe.name} bis ${l.etappe.bis}: ${formatZahl(l.etappe.wert)}</p>
         </div>
-        <${Wochenziel} ziel=${z} woche=${woche} eintrag=${eintrag} />
+        <div><${Wochenziel} ziel=${z} woche=${woche} eintrag=${eintrag} /><${AlsNaechstes} ziel=${z} daten=${daten} heute=${heute} /></div>
       </li>`;
     })}</ul>
     ${ruhende.map((z) => html`<button type="button" class="leise ruht" key=${z.id} onClick=${() => setzeUi({ ziel: z.id })}>${z.titel} ruht</button>`)}

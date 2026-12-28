@@ -1,15 +1,13 @@
 // Das Jahr in Wochen. Eine Auswahl, ein Diagramm, darunter die Zahlen der angetippten Woche.
 import { html, useRef, useState } from "../preact.js";
 import { zahlenDerWoche } from "../aktionen-mehr.js";
-import { ausKey, formatDauer, formatSpanne, tageDerWoche, wochenKey, wochenNummer } from "../logik/datum.js";
-import { geschafft, streak } from "../logik/gewohnheit.js";
+import { formatDauer, formatSpanne, tageDerWoche, wochenKey, wochenNummer } from "../logik/datum.js";
+import { geschafft, streak, wochenStand } from "../logik/gewohnheit.js";
 import { aktiveZiele, jahresStand, leiste } from "../logik/lage.js";
 import { verfuegbar } from "../logik/rechnen.js";
-import { Chip, tageWort } from "../teile/teile.js";
+import { Chip, Monatsachse, tageWort } from "../teile/teile.js";
 import { wochenZeilen } from "../ablaeufe/woche.js";
 import { Zahlen } from "../ablaeufe/gefuehrt.js";
-
-const MONATE = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
 
 // Balken je Woche. Alle Reihen eines Diagramms haben dieselbe Skala.
 function Balkenreihe({ name, wochen, wert, soll, hoechstens, gewaehlt, laufend }) {
@@ -51,15 +49,17 @@ export function Verlauf({ daten, schmal, heute }) {
     const w = wochen[wochen.findIndex((x) => x.woche === gewaehlt) + n]?.woche;
     if (w && w <= laufend) setGewaehlt(w);
   };
-  const monate = wochen.map((w, i) => { const m = ausKey(tageDerWoche(w.woche)[3]).getMonth(); return i === 0 || m !== ausKey(tageDerWoche(wochen[i - 1].woche)[3]).getMonth() ? MONATE[m] : ""; });
   const mitte = b(gewaehlt);
   const summe = (wert) => wochen.reduce((s, { woche: w }) => s + (wert(w) ?? 0), 0);
   const stunden = (m) => Math.round(m / 60);
-  const jahr = () => [["Fokus", stunden(summe((w) => b(w)?.fokusMin)), `von ${stunden(summe(geplant))} Stunden`], ["Aufgaben erledigt", summe((w) => b(w)?.erledigt)], ["Tage, an denen du dran warst", summe((w) => b(w)?.aktiveTage)]];
+  const handyWochen = wochen.map(({ woche: w }) => handy(w)).filter((m) => m != null);
+  const jahr = () => [["Fokus", stunden(summe((w) => b(w)?.fokusMin)), `von ${stunden(summe(geplant))} Stunden`], ["Aufgaben erledigt", summe((w) => b(w)?.erledigt)], ["Tage, an denen du dran warst", summe((w) => b(w)?.aktiveTage)],
+    handyWochen.length > 0 && ["Handy am Tag", formatDauer(handyWochen.reduce((s, m) => s + m, 0) / handyWochen.length)],
+    ...gewohnheiten.map((g) => [g.titel, summe((w) => (w <= laufend ? wochenStand(g, w).fertig : 0)), `von ${summe((w) => (w <= laufend ? wochenStand(g, w).von : 0))}`])];
   const zeile = proTag ? `${formatDauer(fokus(gewaehlt))} Fokus und ${mitte?.handyMinSchnitt == null ? "keine Angabe zum" : formatDauer(mitte.handyMinSchnitt)} Handy am Tag`
     : ziel ? `${formatDauer(fokus(gewaehlt))} für „${ziel.titel}“` : null;
   const anders = daten.rueckblicke[gewaehlt]?.antworten?.anders;
-  const achse = html`<div class="monate" aria-hidden="true">${monate.map((m, i) => html`<span key=${i}>${m}</span>`)}</div>`;
+  const achse = html`<${Monatsachse} wochen=${wochen.map((w) => w.woche)} />`;
 
   return html`<section class="verlauf" aria-label="Verlauf">
     <h1 class="titel">${jahresStand(heute) === "Vorlauf" ? "Das Jahr beginnt am 4. Januar" : jahresStand(heute)}</h1>

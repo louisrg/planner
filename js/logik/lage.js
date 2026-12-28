@@ -20,10 +20,18 @@ export function zielLage(ziel, wochen, heute) {
     anteil: anteil(wert, ziel),
     sollAnteil: anteil(sollWert, ziel),
     soll: sollAnzeige(sollWert, ziel),
+    etappenAnteile: ziel.etappen.map((e) => anteil(e, ziel)),
     etappe: i < 0
       ? { name: "Ziel", wert: ziel.ziel, bis: "31.12." }
       : { name: "Etappe", wert: ziel.etappen[i], bis: QUARTALE[i][1] },
   };
+}
+
+// Der Abstand zum Soll als Satz, mit Zahl statt Urteil. Leer, solange noch nichts zu erwarten ist.
+export function abstandWort(lage, formatZahl) {
+  const d = Math.round((lage.ist - lage.soll) * 10) / 10;
+  if (!lage.ist && !lage.soll) return "";
+  return d === 0 ? "Genau im Plan." : `${formatZahl(Math.abs(d))} ${d > 0 ? "mehr" : "weniger"} als bis heute geplant.`;
 }
 
 // Drei gleichmäßige Etappen zwischen Start und Ziel.
