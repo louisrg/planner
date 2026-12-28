@@ -73,7 +73,7 @@ button.lage { min-height: 44px; font-weight: 600; }
 p.alarm { min-height: 24px; margin-top: 16px; font-size: 15px; }
 
 /* ---------- Heute ---------- */
-.heute { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: clamp(40px, 7vw, 96px); }
+.heute { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 1fr); gap: clamp(32px, 5vw, 72px); }
 .links { display: flex; flex-direction: column; min-width: 0; align-items: flex-start; }
 .jetztteil { margin-top: clamp(40px, 8vh, 88px); max-width: 100%; }
 .jetztteil .gross { display: block; max-width: 100%; }
@@ -89,13 +89,17 @@ p.alarm { min-height: 24px; margin-top: 16px; font-size: 15px; }
 .vorschlaege button { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 56px; padding: 6px 0; border-top: 1px solid var(--linie); }
 .vorschlaege b { font-weight: 500; overflow-wrap: anywhere; } .vorschlaege small { display: block; }
 .vorschlaege i { flex: none; font-style: normal; font-size: 15px; color: var(--grau); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
-.zielstreifen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; margin-bottom: 20px; }
+.zielstreifen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-bottom: 20px; }
 .zielstreifen button { display: block; width: 100%; } .zielstreifen b { display: block; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zielstreifen .balken { height: 6px; margin: 10px 0; } .zielstreifen .balken u { top: -3px; height: 12px; } .zielstreifen .meta { display: block; margin-top: 2px; }
 @media (hover: hover) { .vorschlaege button:hover i { color: var(--tinte); } .zielstreifen button:hover b { text-decoration: underline; text-underline-offset: 3px; } }
 .hinweis { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px; border-top: 1px solid var(--linie); font-size: 15px; }
-.feld.kurz { width: 72px; height: 40px; text-align: right; font-variant-numeric: tabular-nums; }
-.rechts { display: flex; min-height: 600px; }
+.feld.kurz { width: 88px; height: 36px; text-align: right; font-variant-numeric: tabular-nums; }
+.feld.steht { border-color: transparent; font-weight: 600; }
+.rechts { display: flex; min-height: 600px; } .rechts .block > div { padding-inline: 10px; } .rechts .block:not(.klein) > div { padding-block: 6px; font-size: 15px; }
+/* Kurze Blöcke haben nur Platz für eine Zeile: links der Titel, rechts die Zeit. */
+.rechts .block.kurz > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 0; } .rechts .block.kurz span { display: block; flex: none; }
+.weit .heute .links > *, .weit .heute .hinweis { max-width: none; }
 
 /* ---------- Kalender ---------- */
 .kalender { display: flex; flex-direction: column; }
@@ -225,9 +229,10 @@ main > .ablauf { max-width: 600px; padding-top: 32px; }
 .nachtrag .frei, .nachtrag :disabled { border-color: transparent; opacity: 0.6; } .nachtrag .ist-heute { box-shadow: 0 0 0 2px var(--papier), 0 0 0 3px var(--tinte); }
 
 /* ---------- Gewohnheiten auf Heute ---------- */
-.dazureihe { display: flex; gap: 24px; }
 .gewohnheiten { width: 100%; max-width: 560px; margin-top: 24px; border-top: 1px solid var(--linie); padding-top: 8px; }
 .gewohnheiten li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; column-gap: 12px; align-items: center; min-height: 48px; }
+.handyzeit label { grid-column: 2; } .allein .handyzeit label { grid-column: 1 / 3; }
+.leer .gewohnheiten { margin-top: 0; padding-top: 4px; border-top: 0; }
 .gewohnheiten .fertig .was { color: var(--grau); } .streak { font-size: 15px; color: var(--grau); font-variant-numeric: tabular-nums; } .streak b { color: var(--tinte); }
 
 /* ---------- Zielseite ---------- */
@@ -284,7 +289,7 @@ main > .ablauf { max-width: 600px; padding-top: 32px; }
   .weit main:has(> .heute) { padding: 20px 64px 12px; }
   .weit .jetztteil { margin-top: 32px; } .weit .heute .gross { font-size: 52px; } .weit .heute .unter { margin-top: 12px; } .weit .heute .handlung { margin-top: 20px; }
   .weit .heute .danach { margin-top: 24px; } .weit .heute .danach li, .weit .gewohnheiten li { min-height: 40px; } .weit .vorschlaege { margin-top: 32px; }
-  .weit .gewohnheiten { margin-top: 8px; padding-top: 4px; } .weit .unten { padding-top: 20px; } .weit .zielstreifen { margin-bottom: 12px; } .weit .hinweis { min-height: 52px; }
+  .weit .heute:not(.leer) .gewohnheiten { margin-top: 8px; padding-top: 4px; } .weit .unten { padding-top: 20px; } .weit .zielstreifen { margin-bottom: 12px; } .weit .hinweis { min-height: 52px; }
 }
 
 /* ---------- Handy: ein Grad kleiner und enger, dafür eine Sache auf einmal ---------- */
@@ -300,7 +305,7 @@ main > .ablauf { max-width: 600px; padding-top: 32px; }
 .schmal .feld, .schmal .bearbeiten .feld { font-size: 16px; }
 .schmal .heute { display: flex; } .schmal .heute .links { flex: 1; } .schmal .jetztteil { margin-top: 28px; }
 .schmal .danach { margin-top: 24px; } .schmal .danach li { min-height: 44px; grid-template-columns: 20px 44px 1fr; } .schmal .danach.steine li { grid-template-columns: 20px minmax(0, 1fr) auto; }
-.schmal .gewohnheiten { margin-top: 8px; padding-top: 4px; } .schmal .gewohnheiten li { min-height: 44px; grid-template-columns: 20px minmax(0, 1fr) auto; } .schmal .streak { font-size: 13px; }
+.schmal .heute:not(.leer) .gewohnheiten { margin-top: 8px; padding-top: 4px; } .schmal .gewohnheiten li { min-height: 44px; grid-template-columns: 20px minmax(0, 1fr) auto; } .schmal .streak { font-size: 13px; }
 .schmal .vorschlaege { margin-top: 28px; } .schmal .vorschlaege button { min-height: 48px; } .schmal .vorschlaege i { font-size: 13px; }
 .schmal .unten { padding-top: 16px; } .schmal .hinweis { min-height: 52px; }
 .schmal .kalender header { margin-bottom: 4px; } .schmal .kalender .titel { white-space: nowrap; }

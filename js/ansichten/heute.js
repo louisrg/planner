@@ -2,7 +2,7 @@ import { html, useState } from "../preact.js";
 import { hake, macheRueckgaengig, oeffne, oeffneKeinBock, oeffneNeu, ordne, setzeHandyzeit, starteTimer } from "../aktionen.js";
 import { hakeGewohnheit, plane, zeige } from "../aktionen-mehr.js";
 import { setzeUi, zeigeAnsicht } from "../store.js";
-import { dauerAusText, formatDauer, formatLang, formatTag, formatUhr, plusTage, wochenKey } from "../logik/datum.js";
+import { dauerAusText, formatDauer, formatLang, formatStunden, formatTag, formatUhr, plusTage, wochenKey } from "../logik/datum.js";
 import { aufgabenDesTages, naechsterPlatz, schritteFuer } from "../logik/kalender.js";
 import { aktiveZiele, zielLage } from "../logik/lage.js";
 import { fokusMin } from "../logik/rechnen.js";
@@ -27,32 +27,36 @@ function Jetzt({ a }) {
   </div>`;
 }
 
-function Handyzeit({ gestern }) {
-  const [text, setText] = useState("");
+// Steht bei dem, was er jeden Tag festhält. Bleibt stehen, damit er sich korrigieren kann.
+function Handyzeit({ gestern, min }) {
+  const [text, setText] = useState(null);
   const [falsch, setFalsch] = useState(false);
   const sichere = (e) => {
     e.preventDefault();
-    const min = dauerAusText(text);
-    if (min == null) setFalsch(Boolean(text)); else setzeHandyzeit(gestern, min);
+    if (text == null) return;
+    const neu = dauerAusText(text);
+    if (neu == null && text) return setFalsch(true);
+    if (neu != null && neu !== min) setzeHandyzeit(gestern, neu);
+    return setText(null);
   };
-  return html`<form class="hinweis" onSubmit=${sichere}>
-    <label for="handy">Handyzeit gestern?</label>
-    <input id="handy" class="feld kurz" type="text" inputmode="text" autocomplete="off" placeholder="3:40" aria-invalid=${falsch ? "true" : "false"} value=${text}
-      onInput=${(e) => { setText(e.target.value); setFalsch(false); }} onBlur=${sichere} />
-  </form>`;
+  return html`<li class="handyzeit"><label for="handy">Handyzeit gestern</label><form onSubmit=${sichere}>
+    <input id="handy" class=${`feld kurz ${min != null && text == null ? "steht" : ""}`} type="text" inputmode="text" autocomplete="off" placeholder="z. B. 3:40" aria-invalid=${falsch ? "true" : "false"}
+      value=${text ?? (min == null ? "" : formatStunden(min))} onInput=${(e) => { setText(e.target.value); setFalsch(false); }} onBlur=${sichere} /></form></li>`;
 }
 
 // Ein Tipp je Tag. Rechts der Streak, daneben das Eis auf Vorrat.
 function Gewohnheiten({ daten, heute }) {
+  const gestern = plusTage(heute, -1);
+  const mitHandy = heute > daten.profil.eingerichtetAm;
   const alle = Object.values(daten.gewohnheiten).filter((g) => vorgesehen(g, heute) || geschafft(g, heute)).sort((a, b) => (a.erstellt < b.erstellt ? -1 : 1));
-  if (!alle.length) return null;
-  return html`<ul class="gewohnheiten" aria-label="Gewohnheiten">${alle.map((g) => {
+  if (!alle.length && !mitHandy) return null;
+  return html`<ul class=${`gewohnheiten ${alle.length ? "" : "allein"}`} aria-label="Jeden Tag">${alle.map((g) => {
     const [an, s] = [geschafft(g, heute), streak(g, heute)];
-    const gesternEis = s.eisTage.includes(plusTage(heute, -1));
+    const gesternEis = s.eisTage.includes(gestern);
     return html`<li key=${g.id} class=${an ? "fertig" : ""}><${Kaestchen} an=${an} name=${g.titel} tu=${() => hakeGewohnheit(g.id, heute)} />
       <button type="button" class="was" onClick=${() => zeige({ art: "gewohnheit", id: g.id })}>${g.titel}</button>
       <span class="streak">${s.laenge > 0 && html`<b>${tageWort(s.laenge)}</b>`}${gesternEis ? " gestern auf Eis" : s.eis ? ` ${s.eis} Eis` : ""}</span></li>`;
-  })}</ul>`;
+  })}${mitHandy && html`<${Handyzeit} key=${gestern} gestern=${gestern} min=${daten.tage[gestern]?.handyMin} />`}</ul>`;
 }
 
 // Nur wenn der Tag leer ist: je Ziel ein Vorschlag, der mit einem Tipp im Kalender steht.
@@ -73,10 +77,8 @@ export function Heute({ daten, schmal, heute, jetztMin, jetztId, klemmt }) {
   const offen = rest.filter((a) => a.status === "offen");
   const gezeigt = [...rest.filter((a) => a.status !== "offen"), ...offen].slice(offen.length < DANACH ? -DANACH : rest.length - offen.length).slice(0, DANACH)
     .sort((a, b) => a.von - b.von);
-  const gestern = plusTage(heute, -1);
   const morgen = plusTage(heute, 1);
   const fokus = fokusMin(daten.tage[heute]);
-  const handyFehlt = daten.tage[gestern]?.handyMin == null && heute > daten.profil.eingerichtetAm;
   const morgenErste = aufgabenDesTages(morgen, daten.aufgaben).find((a) => a.id === daten.tage[morgen]?.zuerst) ?? aufgabenDesTages(morgen, daten.aufgaben)[0];
   const abend = () => zeige({ art: "abend" });
   const abendOffen = !daten.tage[heute]?.abend;
@@ -94,12 +96,11 @@ export function Heute({ daten, schmal, heute, jetztMin, jetztId, klemmt }) {
     if (daten.ui.zurueck) return html`<div class="hinweis" role="status"><span>${daten.ui.zurueck.text}</span><button type="button" class="leise" onClick=${macheRueckgaengig}>Rückgängig</button></div>`;
     if (quartal) return html`<${Hinweis} text=${`Quartal ${quartal.nr} geht zu Ende.`} knopf="Rückblick" tu=${() => zeigeAnsicht("rueckblick")} />`;
     if (woche) return html`<${Hinweis} text="Wochenrückblick, 10 Minuten." knopf="Anfangen" tu=${() => zeige({ art: "woche", id: woche })} />`;
-    if (handyFehlt) return html`<${Handyzeit} gestern=${gestern} />`;
     if (plan.fertig < plan.von && heute < "2027-02-01") return html`<${Hinweis} text=${`Jahresplanung: ${plan.fertig} von ${plan.von} Teilen.`} knopf=${plan.fertig ? "Weiter" : "Anfangen"} tu=${() => zeige({ art: "jahresplan" })} />`;
     return null;
   };
 
-  return html`<section class="heute" aria-label="Heute">
+  return html`<section class=${`heute ${leer ? "leer" : ""}`} aria-label="Heute">
     <div class="links">
       <h1 class="titel">${formatLang(heute)}</h1>
       ${jetzt ? html`<${Jetzt} a=${jetzt} />` : html`<div class="jetztteil">
@@ -118,9 +119,9 @@ export function Heute({ daten, schmal, heute, jetztMin, jetztId, klemmt }) {
           <span class="wann">${kurz(a.von)}</span><button type="button" class="was" onClick=${() => oeffne(a)}>${a.titel}</button></li>`)}
       </ul>
       ${rest.length > gezeigt.length && html`<button type="button" class="leise" onClick=${() => zeigeAnsicht("kalender")}>${rest.length - gezeigt.length} weitere im Kalender</button>`}
-      <div class="dazureihe">${liste.length > 0 && html`<button type="button" class="leise dazu" onClick=${() => oeffneNeu()}>+ Aufgabe</button>`}
-        ${!Object.keys(daten.gewohnheiten).length && html`<button type="button" class="leise dazu" onClick=${() => zeige({ art: "gewohnheit", id: "neu" })}>+ Gewohnheit</button>`}</div>
+      ${liste.length > 0 && html`<button type="button" class="leise dazu" onClick=${() => oeffneNeu()}>+ Aufgabe</button>`}
       <${Gewohnheiten} daten=${daten} heute=${heute} />
+      ${!Object.keys(daten.gewohnheiten).length && html`<button type="button" class="leise dazu" onClick=${() => zeige({ art: "gewohnheit", id: "neu" })}>+ Gewohnheit</button>`}
       <div class="unten">${!schmal && !leer && html`<${Zielstreifen} daten=${daten} heute=${heute} />`}${hinweis()}</div>
     </div>
     ${!schmal && html`<div class="rechts"><${Raster} tage=${[heute]} daten=${daten} entwurf=${daten.ui.entwurf} heute=${heute} jetztMin=${jetztMin} jetztId=${jetztId} kopf=${false} /></div>`}
