@@ -3,10 +3,10 @@ import { html, useLayoutEffect, useRef, useState } from "../preact.js";
 import { VORGABE_ZEITEN, richteEin } from "../aktionen.js";
 import { zeigeAnsicht } from "../store.js";
 import { formatStunden, minAusUhr } from "../logik/datum.js";
-import { BEREICHE, etappenVorschlag } from "../logik/lage.js";
+import { BEREICHE, BEREICH_NAMEN, etappenVorschlag } from "../logik/lage.js";
 import { Chip, zahlAusText } from "../teile/teile.js";
 
-const NAMEN = { business: "Business", koerper: "Körper", kopf: "Kopf" };
+const NAMEN = BEREICH_NAMEN;
 const BEISPIELE = {
   business: [["Kunden", "selbst"], ["€ im Monat", "selbst"], ["Erstgespräche", "aufgaben"]],
   koerper: [["Trainings", "aufgaben"], ["kg Körpergewicht", "selbst"], ["kg Bankdrücken", "selbst"]],

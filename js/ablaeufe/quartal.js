@@ -4,7 +4,7 @@ import { merke, schliesse, schliesseQuartalAb, zahlenDerWoche } from "../aktione
 import { formatDauer, wochenNummer } from "../logik/datum.js";
 import { QUARTAL } from "../logik/fragen.js";
 import { aktiveZiele } from "../logik/lage.js";
-import { QUARTALE, etappeVon, wegVon, wochenImQuartal } from "../logik/rueckblick.js";
+import { QUARTALE, etappeVon, wochenImQuartal } from "../logik/rueckblick.js";
 import { ist } from "../logik/rechnen.js";
 import { Chip, formatZahl } from "../teile/teile.js";
 import { Gefuehrt, Zahlen, standSchritt } from "./gefuehrt.js";
@@ -22,13 +22,13 @@ export function quartalsZahlen(q, daten) {
   ];
 }
 
-// Zahl bis zum Quartalsende und drei Meilensteine, für den Quartalsplan.
+// Zahl bis zum Quartalsende und höchstens drei Ziele zum Abhaken.
 export const Quartalsziel = ({ ziel, q, wert, tu }) => html`<div>
   ${q.nr < 4 && html`<label class="zahlzeile"><span>Bis ${q.kurz}</span><input class="feld" inputmode="decimal" value=${wert.etappe ?? formatZahl(etappeVon(ziel, q.nr))} onInput=${(e) => tu({ etappe: e.target.value })} /><span>${ziel.einheit}</span></label>`}
-  ${[0, 1, 2].map((i) => { const m = [0, 1, 2].map((j) => wert.meilensteine?.[j] ?? ""); return html`<input key=${i} class="feld zeile" maxlength="120" autocomplete="off" aria-label=${`Meilenstein ${i + 1}`} placeholder=${["Das muss dafür passiert sein", "Und das", "Und das"][i]} value=${m[i]}
+  ${[0, 1, 2].map((i) => { const m = [0, 1, 2].map((j) => wert.meilensteine?.[j] ?? ""); return html`<input key=${i} class="feld zeile" maxlength="120" autocomplete="off" aria-label=${`Quartalsziel ${i + 1}`} placeholder=${["Ein Ziel für dieses Quartal", "Noch eins", "Noch eins"][i]} value=${m[i]}
     onInput=${(e) => tu({ meilensteine: m.map((x, j) => (j === i ? e.target.value : x)) })} />`; })}</div>`;
 
-const WAS = [["bleibt", "Weiter so"], ["aendern", "Anders angehen"], ["ruht", "Ruhen lassen"]];
+const WAS = [["bleibt", "Weiter"], ["ruht", "Ruhen lassen"]];
 
 export function QuartalAblauf({ id, daten }) {
   const q = QUARTALE.find((x) => x.id === id);
@@ -44,10 +44,9 @@ export function QuartalAblauf({ id, daten }) {
       const mein = { was: "bleibt", ...a.ziele?.[z.id] };
       const tu = (teil) => setze({ ziele: { ...a.ziele, [z.id]: { ...mein, ...teil } } });
       const steine = z.quartale?.[q.nr]?.meilensteine ?? [];
-      return html`<p class="unter">Ziel bis ${q.kurz}: ${formatZahl(etappeVon(z, q.nr))} ${z.einheit}. Stand: ${a.staende?.[z.id] ?? formatZahl(ist(z, wochen))}.${steine.length ? ` Meilensteine: ${steine.filter((m) => m.erledigt).length} von ${steine.length}.` : ""}</p>
-        ${wegVon(z, q.nr) && html`<p class="zitat">Dein Weg: ${wegVon(z, q.nr)}</p>`}
-        ${naechstes && html`<div class="chips">${WAS.map(([k, wort]) => html`<${Chip} key=${k} an=${mein.was === k} tu=${() => tu({ was: k })}>${wort}<//>`)}</div>
-          ${mein.was === "aendern" && html`<p class="unter">Gleich danach suchst du dir einen neuen Weg.</p>`}`}`;
+      return html`<p class="unter">Ziel bis ${q.kurz}: ${formatZahl(etappeVon(z, q.nr))} ${z.einheit}. Stand: ${a.staende?.[z.id] ?? formatZahl(ist(z, wochen))}.${steine.length ? ` Quartalsziele: ${steine.filter((m) => m.erledigt).length} von ${steine.length}.` : ""}</p>
+        ${steine.length > 0 && html`<ul class="antworten">${steine.map((m) => html`<li key=${m.text}><p class=${m.erledigt ? "durch" : ""}>${m.text}</p></li>`)}</ul>`}
+        ${naechstes && html`<div class="chips">${WAS.map(([k, wort]) => html`<${Chip} key=${k} an=${(mein.was === "ruht" ? "ruht" : "bleibt") === k} tu=${() => tu({ was: k })}>${wort}<//>`)}</div>`}`;
     },
   });
 

@@ -5,7 +5,7 @@ import { jetzt } from "../uhr.js";
 import { zustand } from "../store.js";
 import { datumKey, formatLang, formatUhr, minAusUhr, wochentag } from "../logik/datum.js";
 import { naechsterPlatz } from "../logik/kalender.js";
-import { aktiveZiele } from "../logik/lage.js";
+import { BEREICH_NAMEN, aktiveZiele } from "../logik/lage.js";
 import { Chip } from "../teile/teile.js";
 
 const KURZTAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
@@ -15,7 +15,7 @@ export function Bearbeiten({ e, daten, schmal }) {
   const [ort, setOrt] = useState(null);
   const [texte, setTexte] = useState({});
   const termin = e.art === "termin";
-  const zielName = (z) => (aktiveZiele(daten.ziele).filter((x) => x.bereich === z.bereich).length > 1 ? z.einheit : daten.profil.bereiche[z.bereich]);
+  const zielName = (z) => (aktiveZiele(daten.ziele).filter((x) => x.bereich === z.bereich).length > 1 ? z.einheit : BEREICH_NAMEN[z.bereich]);
 
   useLayoutEffect(() => {
     if (schmal) return;

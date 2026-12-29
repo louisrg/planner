@@ -174,6 +174,8 @@ p.alarm { min-height: 24px; margin-top: 16px; font-size: 15px; }
 .quartalsstand { display: flex; align-items: center; gap: 16px; font-size: 15px; color: var(--grau); } .kette { display: flex; gap: 3px; }
 .kette b { width: 14px; height: 14px; border-radius: 2px; background: var(--linie); } .kette .an { background: var(--tinte); } .kette .laufend { background: var(--marker); }
 .mitte p.weg { color: var(--tinte); } div.weg { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; font-weight: 600; overflow-wrap: anywhere; } div.weg .leise { flex: none; font-weight: 400; }
+.mitte > .meta:first-child { display: block; margin-bottom: 2px; } .ziele .quartalsziele li, .ziele .diese .steine li, .zielseite .diese .steine li { min-height: 34px; border: 0; padding: 0; } .mitte .quartalsziele { margin: 6px 0 0; }
+.quartalsziele small, .diese small { color: var(--grau); font-size: 14px; white-space: nowrap; } .diese .steine { margin-top: 4px; } .diese .feld { margin-top: 4px; }
 .ziele ul { margin-top: 24px; }
 .ziele li { display: grid; grid-template-columns: 180px minmax(0, 1fr) minmax(220px, 320px); gap: clamp(32px, 4vw, 56px); padding: 32px 0; border-top: 1px solid var(--linie); align-items: start; }
 .stand { display: block; } .stand span { display: block; margin-top: 12px; color: var(--grau); }

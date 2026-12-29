@@ -3,6 +3,8 @@ import { nachbarWoche, tageDerWoche, wochenKey, wochenNummer } from "./datum.js"
 import { anteil, ist, soll, sollAnzeige } from "./rechnen.js";
 
 export const BEREICHE = ["business", "koerper", "kopf"];
+// Die drei Bereiche, in denen er sich Ziele setzt.
+export const BEREICH_NAMEN = { business: "Business & Geld", koerper: "Gesundheit", kopf: "Beziehungen & Glück" };
 const QUARTALE = [["2027-03-31", "31.3."], ["2027-06-30", "30.6."], ["2027-09-30", "30.9."]];
 
 export const zieleSortiert = (ziele) => [...ziele].sort((a, b) =>

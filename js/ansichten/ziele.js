@@ -1,11 +1,11 @@
 import { html, useState } from "../preact.js";
-import { plane, zeige } from "../aktionen-mehr.js";
-import { oeffne, setzeWochenziel, sichereZiel } from "../aktionen.js";
+import { neuerSchritt, plane, setzeMeilensteine, zeige } from "../aktionen-mehr.js";
+import { hake, oeffne, sichereZiel } from "../aktionen.js";
 import { setzeUi, zeigeAnsicht } from "../store.js";
 import { formatKurz, formatUhr, wochenKey } from "../logik/datum.js";
-import { naechsteFuer } from "../logik/kalender.js";
-import { BEREICHE, abstandWort, aktiveZiele, zielLage } from "../logik/lage.js";
-import { planQuartal, quartalsWoche, wegVon } from "../logik/rueckblick.js";
+import { wochenTodos } from "../logik/kalender.js";
+import { BEREICHE, BEREICH_NAMEN, abstandWort, aktiveZiele, zielLage } from "../logik/lage.js";
+import { QUARTALE, planQuartal, quartalsWoche, quartalsziele } from "../logik/rueckblick.js";
 import { HOECHSTENS } from "../logik/gewohnheit.js";
 import { Balken, Kaestchen, formatZahl, zahlAusText } from "../teile/teile.js";
 
@@ -25,24 +25,20 @@ export function Stand({ ziel, wert }) {
     : html`<button type="button" class="stand" aria-label=${`${formatZahl(wert)} ${ziel.einheit}, ändern`} onClick=${() => setText(formatZahl(wert))}><b>${formatZahl(wert)}</b>${von}</button>`;
 }
 
-export function Wochenziel({ ziel, woche, eintrag }) {
-  const [text, setText] = useState(null);
-  const sichere = (e) => { e.preventDefault(); if (text != null) setzeWochenziel(woche, ziel.id, { text: text.trim() }); setText(null); };
-  return html`<div class="diese"><span>Diese Woche</span><form onSubmit=${sichere}>
-    ${eintrag && text == null && html`<${Kaestchen} an=${eintrag.erledigt} name=${eintrag.text} tu=${() => setzeWochenziel(woche, ziel.id, { erledigt: !eintrag.erledigt })} />`}
-    ${eintrag && text == null ? html`<button type="button" class=${eintrag.erledigt ? "durch" : ""} onClick=${() => setText(eintrag.text)}>${eintrag.text}</button>`
-      : html`<input class="feld" maxlength="120" autocomplete="off" placeholder="Was schaffst du dafür?" aria-label=${`Diese Woche für ${ziel.titel}`} value=${text ?? ""} ref=${(el) => el && eintrag && document.activeElement !== el && el.focus()}
-        onInput=${(e) => setText(e.target.value)} onBlur=${sichere} />`}
-  </form></div>`;
-}
-
-// Was als Nächstes für das Ziel im Kalender steht. Ohne Termin der vorgemerkte Schritt, mit "Einplanen".
-function AlsNaechstes({ ziel, daten, heute }) {
-  const a = naechsteFuer(ziel.id, daten.aufgaben, heute);
-  const wort = a?.datum && (a.datum === heute ? "Heute" : formatKurz(a.datum));
-  return html`<div class="naechstes"><span>Als Nächstes</span>${a?.datum
-    ? html`<button type="button" onClick=${() => oeffne({ art: "aufgabe", id: a.id })}>${a.titel}<small>${wort}, ${formatUhr(a.von).replace(/^0/, "")}</small></button>`
-    : html`<button type="button" onClick=${() => plane({ schritt: a, zielId: ziel.id })}>${a?.titel ?? "Noch nichts geplant"}<small class="link">Einplanen</small></button>`}</div>`;
+const ZEIGEN = 4;
+// Die To-dos der Woche für ein Ziel: abhaken, einplanen, eins dazuschreiben.
+export function Wochenliste({ ziel, woche, daten }) {
+  const [text, setText] = useState("");
+  const todos = wochenTodos(ziel.id, woche, daten.aufgaben);
+  // Hier steht nur, was noch offen ist. Erledigtes zählt oben mit.
+  const offene = todos.filter((a) => a.status === "offen");
+  const sichere = (e) => { e.preventDefault(); if (text.trim() && neuerSchritt(ziel.id, text.trim()) !== false) setText(""); };
+  return html`<div class="diese"><span>Diese Woche${todos.length ? `, ${todos.filter((a) => a.status === "erledigt").length} von ${todos.length}` : ""}</span>
+    <ul class="danach steine">${offene.slice(0, ZEIGEN).map((a) => html`<li key=${a.id}><${Kaestchen} an=${a.status === "erledigt"} name=${a.titel} tu=${() => hake(a.id)} />
+      <button type="button" class="was" onClick=${() => oeffne({ art: "aufgabe", id: a.id })}>${a.titel}</button>
+      ${a.datum ? html`<small>${formatKurz(a.datum)}${a.von != null ? ` ${formatUhr(a.von).replace(/^0/, "")}` : ""}</small>` : html`<button type="button" class="leise" onClick=${() => plane({ schritt: a })}>Einplanen</button>`}</li>`)}</ul>
+    ${offene.length > ZEIGEN && html`<p class="meta">und ${offene.length - ZEIGEN} weitere im Kalender</p>`}
+    <form onSubmit=${sichere}><input class="feld" maxlength="120" autocomplete="off" placeholder="+ To-do" aria-label=${`To-do für ${ziel.titel}`} value=${text} onInput=${(e) => setText(e.target.value)} onBlur=${sichere} /></form></div>`;
 }
 
 // Wo er im Quartal steht: ein Kästchen je Woche.
@@ -63,20 +59,24 @@ export function Ziele({ daten, schmal, heute }) {
     <header><h1 class="titel">2027</h1><${Quartalsstand} heute=${heute} /></header>
     <ul>${ziele.map((z) => {
       const l = zielLage(z, wochen, heute);
-      const eintrag = daten.wochen[woche]?.ziele?.find((x) => x.zielId === z.id);
+      const todos = wochenTodos(z.id, woche, daten.aufgaben);
+      const steine = quartalsziele(z, nr);
       // Am Handy nur, was man auf einen Blick braucht. Alles andere steht auf der Zielseite.
       if (schmal) return html`<li key=${z.id}><button type="button" class="kompakt" onClick=${() => setzeUi({ ziel: z.id })}>
         <span class="zieltitel">${z.titel}</span><span class="kurzstand"><b>${formatZahl(l.ist)}</b> von ${formatZahl(z.ziel)}</span>
-        <${Balken} anteil=${l.anteil} soll=${l.sollAnteil} />${eintrag && html`<span class=${`meta ${eintrag.erledigt ? "durch" : ""}`}>${eintrag.text}</span>`}</button></li>`;
+        <${Balken} anteil=${l.anteil} soll=${l.sollAnteil} />${todos.length > 0 && html`<span class="meta">Diese Woche ${todos.filter((a) => a.status === "erledigt").length} von ${todos.length}</span>`}</button></li>`;
       return html`<li key=${z.id}>
         <${Stand} ziel=${z} wert=${l.ist} />
         <div class="mitte">
+          <span class="meta">${BEREICH_NAMEN[z.bereich]}</span>
           <button type="button" class="zieltitel" onClick=${() => setzeUi({ ziel: z.id })}>${z.titel}</button>
-          ${wegVon(z, nr) ? html`<p class="weg">Dein Weg: ${wegVon(z, nr)}</p>` : html`<p>${z.warum} <button type="button" class="leise" onClick=${() => zeige({ art: "plan", id: z.id, nr })}>Quartal planen</button></p>`}
+          ${steine.length ? html`<ul class="danach steine quartalsziele" aria-label=${`Bis ${QUARTALE[nr - 1].kurz}`}>${steine.map((m, i) => html`<li key=${m.text} class=${m.erledigt ? "fertig" : ""}>
+            <${Kaestchen} an=${m.erledigt} name=${m.text} tu=${() => setzeMeilensteine(z, nr, steine.map((x, j) => (j === i ? { ...x, erledigt: !x.erledigt } : x)))} /><span class="was">${m.text}</span><small>bis ${QUARTALE[nr - 1].kurz}</small></li>`)}</ul>`
+            : html`<p>${z.warum} <button type="button" class="leise" onClick=${() => zeige({ art: "plan", id: z.id, nr })}>Quartalsziele setzen</button></p>`}
           <${Balken} anteil=${l.anteil} soll=${l.sollAnteil} etappen=${l.etappenAnteile} />
           <p class="meta">${abstandWort(l, formatZahl)} Bis ${l.etappe.bis}: ${formatZahl(l.etappe.wert)}${l.etappe.name === "Etappe" ? `, bis 31.12.: ${formatZahl(z.ziel)}` : ""}</p>
         </div>
-        <div><${Wochenziel} ziel=${z} woche=${woche} eintrag=${eintrag} /><${AlsNaechstes} ziel=${z} daten=${daten} heute=${heute} /></div>
+        <div><${Wochenliste} ziel=${z} woche=${woche} daten=${daten} /></div>
       </li>`;
     })}</ul>
     ${ruhende.map((z) => html`<button type="button" class="leise ruht" key=${z.id} onClick=${() => setzeUi({ ziel: z.id })}>${z.titel} ruht</button>`)}

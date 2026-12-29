@@ -48,8 +48,8 @@ export function Rueckblick({ daten, schmal, heute }) {
     <ul class="dran">
       <li><div><b>Woche</b><p>${machbar ? `${formatSpanne(machbar)}, etwa 10 Minuten` : `wieder ab ${formatTag(naechsterSonntag > heute ? plusTage(naechsterSonntag, -2) : plusTage(naechsterSonntag, 5))}`}</p></div>
         ${machbar && html`<div class="handlung">${faellig === "woche" && html`<button type="button" class="leise" onClick=${() => ueberspringe(machbar, "woche")}>Überspringen</button>`}${knopf(faellig === "woche", start(machbar), () => zeige({ art: "woche", id: machbar }))}</div>`}</li>
-      <li><div><b>Quartal ${quartal?.nr ?? planQ.nr}</b><p>${quartal ? "Rückblick, etwa 30 Minuten" : wegeOffen ? `Plan bis ${planQ.kurz} für ${wege.fertig} von ${wege.von} Zielen` : `Rückblick ab ${formatTag(plusTage(naechstesQ.bis, -6))}`}</p></div>
-        ${wegeOffen && html`<div class="handlung">${knopf(!faellig, wege.fertig ? "Weiter planen" : "Quartal planen", () => zeige({ art: "plan", id: wege.offen[0].id, nr: planQ.nr }))}</div>`}
+      <li><div><b>Quartal ${quartal?.nr ?? planQ.nr}</b><p>${quartal ? "Rückblick, etwa 30 Minuten" : wegeOffen ? `Ziele bis ${planQ.kurz} für ${wege.fertig} von ${wege.von} Jahreszielen` : `Rückblick ab ${formatTag(plusTage(naechstesQ.bis, -6))}`}</p></div>
+        ${wegeOffen && html`<div class="handlung">${knopf(!faellig, "Quartalsziele setzen", () => zeige({ art: "plan", id: wege.offen[0].id, nr: planQ.nr }))}</div>`}
         ${quartal && html`<div class="handlung"><button type="button" class="leise" onClick=${() => ueberspringe(quartal.id, "quartal")}>Überspringen</button>${knopf(true, start(quartal.id), () => zeige({ art: "quartal", id: quartal.id }))}</div>`}</li>
       <li><div><b>Jahr 2027</b><p>${planOffen ? `${plan.fertig} von ${plan.von} Teilen fertig` : "geplant"}</p></div>
         <div class="handlung">${planOffen ? knopf(!faellig && !wegeOffen, plan.fertig ? "Weiter planen" : "Jahr planen", () => zeige({ art: "jahresplan" })) : knopf(false, "Ansehen", () => zeige({ art: "lesen", id: "2027" }))}</div></li>

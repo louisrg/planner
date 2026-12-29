@@ -69,6 +69,13 @@ export const naechsteFuer = (zielId, aufgaben, heute) => Object.values(aufgaben)
   .filter((a) => a.zielId === zielId && a.status === "offen" && a.von != null && a.datum >= heute)
   .sort((a, b) => (a.datum === b.datum ? a.von - b.von : a.datum < b.datum ? -1 : 1))[0] ?? schritteFuer(zielId, aufgaben)[0] ?? null;
 
+// Die To-dos einer Woche für ein Ziel: was in dieser Woche steht, und was offen ohne Zeit aus früheren Wochen wartet.
+// Zuerst, was einen Tag hat, dann der Rest in der Reihenfolge, in der er aufgeschrieben wurde.
+const todoRang = (a) => `${a.datum ?? "9999-99-99"} ${String(a.von ?? 9999).padStart(4, "0")} ${a.erstellt ?? ""} ${a.id}`;
+export const wochenTodos = (zielId, woche, aufgaben) => Object.values(aufgaben)
+  .filter((a) => a.zielId === zielId && a.status !== "gestrichen" && (a.woche === woche || (a.status === "offen" && a.datum == null && a.woche < woche)))
+  .sort((a, b) => (todoRang(a) < todoRang(b) ? -1 : 1));
+
 // Offene Aufgaben ohne Zeit. In der laufenden Woche auch die aus früheren Wochen.
 export const ohneZeit = (woche, laufend, aufgaben) => Object.values(aufgaben)
   .filter((a) => a.status === "offen" && a.datum == null

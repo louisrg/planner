@@ -2,7 +2,7 @@
 import { html, useState } from "../preact.js";
 import { loescheZiel, sichereZiel } from "../aktionen.js";
 import { setzeUi } from "../store.js";
-import { BEREICHE, etappenVorschlag } from "../logik/lage.js";
+import { BEREICHE, BEREICH_NAMEN, etappenVorschlag } from "../logik/lage.js";
 import { Chip, formatZahl, zahlAusText } from "../teile/teile.js";
 
 export function ZielBearbeiten({ id, daten }) {
@@ -31,7 +31,7 @@ export function ZielBearbeiten({ id, daten }) {
 
   return html`<form class="ablauf" onSubmit=${sichere}>
     <h1 class="frage">${z ? "Ziel bearbeiten" : "Neues Ziel"}</h1>
-    ${!z && html`<div class="chips">${frei.map((b) => html`<${Chip} key=${b} an=${f.bereich === b} tu=${() => setF({ ...f, bereich: b })}>${daten.profil.bereiche[b]}<//>`)}</div>`}
+    ${!z && html`<div class="chips">${frei.map((b) => html`<${Chip} key=${b} an=${f.bereich === b} tu=${() => setF({ ...f, bereich: b })}>${BEREICH_NAMEN[b]}<//>`)}</div>`}
     <label>Was willst du erreichen?<input class="feld" maxlength="120" ...${feld("titel")} /></label>
     <div class="reihe"><label>Heute<input class="feld" inputmode="decimal" ...${feld("start")} /></label><label>Am 31.12.<input class="feld" inputmode="decimal" ...${feld("ziel")} /></label><label>Einheit<input class="feld" maxlength="30" placeholder="Kunden" ...${feld("einheit")} /></label></div>
     <div class="chips"><${Chip} an=${f.zaehlweise === "selbst"} tu=${() => setF({ ...f, zaehlweise: "selbst" })}>Ich trage selbst ein<//><${Chip} an=${f.zaehlweise === "aufgaben"} tu=${() => setF({ ...f, zaehlweise: "aufgaben" })}>Jede erledigte Aufgabe zählt<//></div>

@@ -3,7 +3,7 @@ import { hake, macheRueckgaengig, oeffne, oeffneKeinBock, oeffneNeu, ordne, setz
 import { hakeGewohnheit, plane, zeige } from "../aktionen-mehr.js";
 import { setzeUi, zeigeAnsicht } from "../store.js";
 import { dauerAusText, formatDauer, formatLang, formatStunden, formatTag, formatUhr, plusTage, wochenKey } from "../logik/datum.js";
-import { aufgabenDesTages, naechsterPlatz, schritteFuer } from "../logik/kalender.js";
+import { aufgabenDesTages, naechsterPlatz, schritteFuer, wochenTodos } from "../logik/kalender.js";
 import { aktiveZiele, zielLage } from "../logik/lage.js";
 import { fokusMin } from "../logik/rechnen.js";
 import { Raster } from "../teile/raster.js";
@@ -60,13 +60,13 @@ function Gewohnheiten({ daten, heute }) {
 }
 
 // Nur wenn der Tag leer ist: je Ziel ein Vorschlag, der mit einem Tipp im Kalender steht.
-const Vorschlaege = ({ daten, heute }) => html`<ul class="vorschlaege" aria-label="Für deine Ziele">${aktiveZiele(daten.ziele).map((z) => { const schritt = schritteFuer(z.id, daten.aufgaben)[0]; const ziel = daten.wochen[wochenKey(heute)]?.ziele?.find((x) => x.zielId === z.id && !x.erledigt);
-  return html`<li key=${z.id}><button type="button" onClick=${() => plane({ schritt, zielId: z.id })}><span><b>${schritt?.titel ?? z.titel}</b>${ziel ? html`<small>Diese Woche: ${ziel.text}</small>` : schritt && html`<small>${z.titel}</small>`}</span><i>Einplanen</i></button></li>`; })}</ul>`;
+const Vorschlaege = ({ daten }) => html`<ul class="vorschlaege" aria-label="Für deine Ziele">${aktiveZiele(daten.ziele).map((z) => { const schritt = schritteFuer(z.id, daten.aufgaben)[0];
+  return html`<li key=${z.id}><button type="button" onClick=${() => plane({ schritt, zielId: z.id })}><span><b>${schritt?.titel ?? z.titel}</b>${schritt && html`<small>${z.titel}</small>`}</span><i>Einplanen</i></button></li>`; })}</ul>`;
 
 // Am MacBook unten: wo er bei jedem Ziel steht, damit es nicht aus dem Blick gerät.
-const Zielstreifen = ({ daten, heute }) => html`<ul class="zielstreifen" aria-label="Ziele">${aktiveZiele(daten.ziele).slice(0, 3).map((z) => { const l = zielLage(z, Object.values(daten.wochen), heute); const dieseWoche = daten.wochen[wochenKey(heute)]?.ziele?.find((x) => x.zielId === z.id);
+const Zielstreifen = ({ daten, heute }) => html`<ul class="zielstreifen" aria-label="Ziele">${aktiveZiele(daten.ziele).slice(0, 3).map((z) => { const l = zielLage(z, Object.values(daten.wochen), heute); const todos = wochenTodos(z.id, wochenKey(heute), daten.aufgaben);
   return html`<li key=${z.id}><button type="button" onClick=${() => setzeUi({ ziel: z.id })}><b>${z.titel}</b><${Balken} anteil=${l.anteil} soll=${l.sollAnteil} />
-    <span class="meta">${formatZahl(l.ist)} von ${formatZahl(z.ziel)} ${z.einheit}</span>${dieseWoche && html`<span class="meta">${dieseWoche.erledigt ? html`<s>${dieseWoche.text}</s>` : dieseWoche.text}</span>`}</button></li>`; })}</ul>`;
+    <span class="meta">${formatZahl(l.ist)} von ${formatZahl(z.ziel)} ${z.einheit}</span>${todos.length > 0 && html`<span class="meta">Diese Woche ${todos.filter((a) => a.status === "erledigt").length} von ${todos.length}</span>`}</button></li>`; })}</ul>`;
 
 const Hinweis = ({ text, knopf, tu }) => html`<div class="hinweis"><span>${text}</span><button type="button" class="kontur" onClick=${tu}>${knopf}</button></div>`;
 
@@ -98,7 +98,7 @@ export function Heute({ daten, schmal, heute, jetztMin, jetztId, klemmt }) {
     if (daten.ui.zurueck) return html`<div class="hinweis" role="status"><span>${daten.ui.zurueck.text}</span><button type="button" class="leise" onClick=${macheRueckgaengig}>Rückgängig</button></div>`;
     if (quartal) return html`<${Hinweis} text=${`Quartal ${quartal.nr} geht zu Ende.`} knopf="Rückblick" tu=${() => zeigeAnsicht("rueckblick")} />`;
     if (woche) return html`<${Hinweis} text="Wochenrückblick, 10 Minuten." knopf="Anfangen" tu=${() => zeige({ art: "woche", id: woche })} />`;
-    if (wege.offen.length) return html`<${Hinweis} text=${`Plan für Quartal ${planQ.nr}: ${wege.fertig} von ${wege.von} Zielen.`} knopf=${wege.fertig ? "Weiter" : "Anfangen"} tu=${() => zeige({ art: "plan", id: wege.offen[0].id, nr: planQ.nr })} />`;
+    if (wege.offen.length) return html`<${Hinweis} text=${`Quartalsziele: ${wege.fertig} von ${wege.von} Jahreszielen.`} knopf="Setzen" tu=${() => zeige({ art: "plan", id: wege.offen[0].id, nr: planQ.nr })} />`;
     if (plan.fertig < plan.von && heute < "2027-02-01") return html`<${Hinweis} text=${`Jahresplanung: ${plan.fertig} von ${plan.von} Teilen.`} knopf=${plan.fertig ? "Weiter" : "Anfangen"} tu=${() => zeige({ art: "jahresplan" })} />`;
     return null;
   };

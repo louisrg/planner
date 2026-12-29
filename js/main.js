@@ -70,7 +70,7 @@ function App({ anmeldung, abmelden }) {
   // Ohne bestätigten Stand steht nur das Datum da. Die Einrichtung kommt erst, wenn sicher nichts da ist.
   if (!daten.profil?.eingerichtet) return rahmen(daten.bereit ? html`<${Einrichtung} />` : html`<h1 class="titel">${formatLang(heute)}</h1>`);
   if (daten.timer?.laeuft && daten.aufgaben[daten.timer.aufgabeId]) return rahmen(html`<${Timer} key=${daten.timer.gestartetAm} daten=${daten} />`);
-  if (keinBock) return rahmen(html`<${KeinBock} id=${keinBock} daten=${daten} />`);
+  if (keinBock) return rahmen(html`<${KeinBock} id=${keinBock} daten=${daten} heute=${heute} />`);
   if (zielform) return rahmen(html`<${ZielBearbeiten} key=${zielform} id=${zielform} daten=${daten} />`);
   const Ablauf = ABLAEUFE[ablauf?.art];
   if (Ablauf) return rahmen(html`<${Ablauf} key=${`${ablauf.art}-${ablauf.id}`} ...${ablauf} daten=${daten} heute=${heute} />`);

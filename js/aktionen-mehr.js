@@ -2,8 +2,8 @@
 // Auch hier gilt: eine Handlung, ein Stapel, und ein Dokument kommt darin nur einmal neu vor.
 import { ZU, setzeUi, speicher, zeigeAnsicht, zustand } from "./store.js";
 import { aendereEntwurf, aendern, alsErledigt, heute, hinaus, inTag, inWoche, jetztMin, oeffne, oeffneNeu, setzen, speichere, stempel } from "./aktionen.js";
-import { nachbarWoche, plusTage, tageDerWoche, wochenKey } from "./logik/datum.js";
-import { gibPlaetze, naechsterPlatz } from "./logik/kalender.js";
+import { nachbarWoche, plusTage, tageDerWoche, wochenKey, wochentag } from "./logik/datum.js";
+import { aufgabenDesTages, gibPlaetze, naechsterPlatz } from "./logik/kalender.js";
 import { bilanz } from "./logik/rechnen.js";
 import { aktiveZiele, etappenVorschlag } from "./logik/lage.js";
 import { QUARTALE, planStand } from "./logik/rueckblick.js";
@@ -68,35 +68,23 @@ export function schliesseWocheAb(woche, a) {
   const [ferien, klausur] = [artDerWoche(a) === "ferien", artDerWoche(a) === "klausur"];
   const offene = offeneDerWoche(woche);
   const mit = offene.filter((x) => a.offen?.[x.id] !== "weg");
-  const ziele = aktiveZiele(zustand.ziele);
-  const alt = zustand.wochen[neu]?.ziele ?? [];
-  const wochenziele = [...alt.filter((w) => !ziele.some((z) => z.id === w.zielId)), ...ziele.flatMap((z) => {
-    const text = a.plan?.[z.id]?.text?.trim();
-    const war = alt.find((w) => w.zielId === z.id);
-    return text ? [{ id: war?.id ?? speicher.neueId(), text, zielId: z.id, erledigt: false }] : war ? [war] : [];
-  })];
-
-  // Reihum verteilen, damit nicht ein Ziel den Montag füllt. Jeder Block sucht zuerst ab seinem Wunschtag.
+  // Je Ziel mehrere To-dos für die neue Woche. Eine Zeit bekommen sie erst am Vorabend.
+  const todos = aktiveZiele(zustand.ziele).flatMap((z) => (a.plan?.[z.id]?.todos ?? []).map((t) => (t ?? "").trim()).filter(Boolean)
+    .map((titel) => ({ id: speicher.neueId(), felder: { titel, zielId: z.id } })));
   const tage = tageDerWoche(neu).filter((d) => d >= heute());
-  const bloecke = ziele.flatMap((z) => {
-    const { text, bloecke: n = 0 } = a.plan?.[z.id] ?? {};
-    return text?.trim() ? Array.from({ length: n }, (_, i) => ({ id: speicher.neueId(), i, wunsch: tage[Math.floor((i * tage.length) / n)], felder: { titel: text.trim(), zielId: z.id } })) : [];
-  }).sort((x, y) => x.i - y.i);
-  const daten = { ...zustand, wochen: { ...zustand.wochen, [neu]: { ...zustand.wochen[neu], ferien, klausur } },
-    aufgaben: Object.fromEntries(Object.entries(zustand.aufgaben).filter(([id]) => !offene.some((x) => x.id === id))) };
-  const plaetze = Object.fromEntries(gibPlaetze([
-    ...mit.map((x) => ({ id: x.id, dauer: x.dauerMin })), ...bloecke.map((b) => ({ id: b.id, dauer: 50, wunsch: b.wunsch })),
-  ], { ...lage(daten), tage }).map(({ id, datum, von }) => [id, { datum, von }]));
-
   const ok = speichere([
     ...staende(a).map(({ id, felder }) => aendern(`ziele/${id}`, felder)),
     ...hinaus(mit, () => neu),
-    ...offene.map((x) => aendern(`aufgaben/${x.id}`, mit.includes(x) ? { ...plaetze[x.id], woche: neu } : { status: "gestrichen" })),
-    ...bloecke.map((b) => setzen(`aufgaben/${b.id}`, neueAufgabe({ ...b.felder, ...plaetze[b.id], woche: neu }))),
-    inWoche(neu, { ferien, klausur, ziele: wochenziele }),
+    // Was mitkommt, wartet in der neuen Woche ohne Zeit.
+    ...offene.map((x) => aendern(`aufgaben/${x.id}`, mit.includes(x) ? { datum: null, von: null, woche: neu } : { status: "gestrichen" })),
+    ...todos.map((t) => setzen(`aufgaben/${t.id}`, neueAufgabe({ ...t.felder, woche: neu }))),
+    inWoche(neu, { ferien, klausur }),
     abschluss(woche, "woche", a),
   ], { aktiv: true });
-  if (ok) { zeigeAnsicht("kalender"); setzeUi({ ...ZU, gezeigterTag: tage[0] === heute() ? null : tage[0] }); }
+  if (!ok) return ok;
+  // Am Sonntag geht es gleich weiter mit dem Plan für morgen.
+  if (wochentag(heute()) === 7 && !zustand.tage[heute()]?.abend) zeige({ art: "abend" });
+  else { zeigeAnsicht("kalender"); setzeUi({ ...ZU, gezeigterTag: tage[0] === heute() ? null : tage[0] }); }
   return ok;
 }
 
@@ -155,18 +143,12 @@ export function merkeTiefe(id, a, nr, fertig = false) {
   return speichere([aendern(`ziele/${id}`, felder)], { aktiv: true });
 }
 
-// ---------- Quartalsplan ----------
+// ---------- Quartalsziele ----------
 
-// Eine neue Jahreszahl verteilt die Etappen neu. unterwegs: Der Weg gilt erst nach dem letzten Schritt als gewählt.
-export function merkePlan(id, nr, a, unterwegs = false) {
-  const z = zustand.ziele[id];
-  const jahr = zahlAusText(a.zielwert ?? "");
-  const wert = jahr != null && jahr !== z.start ? jahr : z.ziel;
-  const mitJahr = wert === z.ziel ? z : { ...z, ziel: wert, etappen: etappenVorschlag(z.start, wert) };
-  const felder = { ziel: wert, etappen: mitJahr.etappen, ...quartalsFelder(mitJahr, nr, a) };
-  const quartale = felder.quartale ?? { ...z.quartale };
-  quartale[nr] = { ...quartale[nr], rueck: (a.rueck ?? "").trim(), wege: (a.wege ?? []).map((w) => (w ?? "").trim()).filter(Boolean), weg: unterwegs ? z.quartale?.[nr]?.weg ?? "" : a.weg.trim() };
-  return speichere([aendern(`ziele/${id}`, { ...felder, quartale })], { aktiv: true });
+// a: { etappe, meilensteine: [text] }. Die Zahl bis zum Quartalsende und höchstens drei Ziele. Abgehaktes bleibt abgehakt.
+export function merkePlan(id, nr, a) {
+  const felder = quartalsFelder(zustand.ziele[id], nr, a);
+  return Object.keys(felder).length ? speichere([aendern(`ziele/${id}`, felder)], { aktiv: true }) : true;
 }
 
 // ---------- Jahresplanung ----------
@@ -201,7 +183,8 @@ export function schliesseTeilAb(teil, a, alleTeile) {
 
 // ---------- Tag abschließen ----------
 
-// a: { offen: { id: "morgen" | "erledigt" | "weg" }, wahl: id | "neu", text, zielId, handgriff }
+// a: { offen: { id: "morgen" | "erledigt" | "weg" }, morgen: [id], wahl: id | "neu", text, zielId, handgriff }
+// morgen: To-dos der Woche, die morgen drankommen. wahl: womit er anfängt.
 export function schliesseTagAb(offene, a) {
   const h = heute();
   const morgen = plusTage(h, 1);
@@ -209,12 +192,15 @@ export function schliesseTagAb(offene, a) {
   const mit = offene.filter((x) => was(x) === "morgen");
   const fertig = offene.filter((x) => was(x) === "erledigt").map((x) => [x, alsErledigt(x)]);
   const wahl = a.wahl && a.wahl !== "neu" ? zustand.aufgaben[a.wahl] : null;
-  const neu = !wahl && a.text?.trim() ? { id: speicher.neueId(), titel: a.text.trim(), zielId: a.zielId ?? null } : null;
-  const braucht = [...(neu ? [{ id: neu.id, dauer: 50 }] : []), ...(wahl && wahl.datum !== morgen && !mit.includes(wahl) ? [{ id: wahl.id, dauer: wahl.dauerMin }] : []), ...mit.map((x) => ({ id: x.id, dauer: x.dauerMin }))];
+  const neu = a.text?.trim() ? { id: speicher.neueId(), titel: a.text.trim(), zielId: a.zielId ?? null } : null;
+  const dazu = [...new Set(a.morgen ?? [])].map((id) => zustand.aufgaben[id]).filter((x) => x && x.status === "offen" && x.datum !== morgen && !offene.includes(x) && x !== wahl);
+  // Womit er anfängt, bekommt den ersten Platz, dann das Übrige.
+  const braucht = [...(wahl && wahl.datum !== morgen && !mit.includes(wahl) ? [{ id: wahl.id, dauer: wahl.dauerMin }] : []), ...(neu ? [{ id: neu.id, dauer: 50 }] : []),
+    ...mit.map((x) => ({ id: x.id, dauer: x.dauerMin })), ...dazu.map((x) => ({ id: x.id, dauer: x.dauerMin }))];
   const plaetze = Object.fromEntries(gibPlaetze(braucht, { ...lage(), tage: [morgen], ueberziehen: true }).map(({ id, datum, von }) => [id, { datum, von }]));
-  const zuerst = neu?.id ?? wahl?.id ?? null;
+  const zuerst = wahl?.id ?? neu?.id ?? null;
   const handgriff = a.handgriff?.trim() ?? "";
-  const geaendert = [...new Set([...offene, ...(wahl ? [wahl] : [])])].map((x) => {
+  const geaendert = [...new Set([...offene, ...(wahl ? [wahl] : []), ...dazu])].map((x) => {
     const felder = {
       ...(plaetze[x.id] ? { ...plaetze[x.id], woche: wochenKey(morgen) } : {}),
       ...(offene.includes(x) && was(x) === "weg" ? { status: "gestrichen" } : {}),
@@ -224,9 +210,9 @@ export function schliesseTagAb(offene, a) {
     return Object.keys(felder).length ? aendern(`aufgaben/${x.id}`, felder) : null;
   }).filter(Boolean);
   const ok = speichere([
-    ...hinaus(mit, () => wochenKey(morgen)),
+    ...hinaus([...mit, ...dazu], () => wochenKey(morgen)),
     ...geaendert,
-    ...(neu ? [setzen(`aufgaben/${neu.id}`, neueAufgabe({ ...neu, ...plaetze[neu.id], woche: wochenKey(morgen), handgriff }))] : []),
+    ...(neu ? [setzen(`aufgaben/${neu.id}`, neueAufgabe({ ...neu, ...plaetze[neu.id], woche: wochenKey(morgen), handgriff: zuerst === neu.id ? handgriff : "" }))] : []),
     inTag(h, { abend: stempel(), sitzungen: [...(zustand.tage[h]?.sitzungen ?? []), ...fertig.flatMap(([, e]) => e.sitzungen)] }),
     ...(zuerst ? [inTag(morgen, { zuerst })] : []),
   ], { aktiv: true });
@@ -252,6 +238,30 @@ export function starteNeu({ id = null, titel = "", zielId = null, dauer = 50 }) 
     wahl ? aendern(`aufgaben/${id}`, { ...wann, woche }) : setzen(`aufgaben/${neu}`, neueAufgabe({ titel: titel.trim(), zielId, dauerMin: dauer, ...wann, woche })),
   ], { aktiv: true });
 }
+// ---------- Der leichteste Tag ----------
+
+// Für Tage ohne Antrieb: Was heute noch offen im Kalender steht, verliert seine Zeit und wartet in der Woche.
+// Dafür steht je Ziel die kleine Version da, so kurz, wie er es in den Einstellungen festgelegt hat.
+export function macheLeicht() {
+  const h = heute();
+  const min = zustand.profil.leicht?.min ?? 10;
+  const kleine = aktiveZiele(zustand.ziele).filter((z) => z.klein).map((z) => ({ id: speicher.neueId(), felder: { titel: z.klein, zielId: z.id, dauerMin: min, leicht: true } }));
+  if (!kleine.length || zustand.tage[h]?.leicht) return false;
+  const offene = aufgabenDesTages(h, zustand.aufgaben).filter((a) => a.status === "offen");
+  const daten = { ...zustand, aufgaben: Object.fromEntries(Object.entries(zustand.aufgaben).filter(([id]) => !offene.some((a) => a.id === id))) };
+  const plaetze = gibPlaetze(kleine.map((k) => ({ id: k.id, dauer: min })), { ...lage(daten), tage: [h], ueberziehen: true });
+  // Ist der Arbeitstag schon vorbei, stehen sie trotzdem ab jetzt da.
+  const schritt = Math.ceil(min / 15) * 15;
+  const wann = (i) => (plaetze[i].datum ? { datum: h, von: plaetze[i].von } : { datum: h, von: Math.min(1435 - min, Math.ceil(jetztMin() / 15) * 15 + i * schritt) });
+  const ok = speichere([
+    ...offene.map((a) => aendern(`aufgaben/${a.id}`, { datum: null, von: null })),
+    ...kleine.map((k, i) => setzen(`aufgaben/${k.id}`, neueAufgabe({ ...k.felder, ...wann(i), woche: wochenKey(h) }))),
+    inTag(h, { leicht: true, zuerst: kleine[0].id }),
+  ], { aktiv: true });
+  if (ok) setzeUi({ keinBock: null });
+  return ok;
+}
+
 export const weiterOhneNeustart = () => speichere([aendern("profil", { letzteAktivitaet: heute() })]);
 
 // Die Zahlen einer geladenen Woche, auch wenn ihre Bilanz noch nie gespeichert wurde.

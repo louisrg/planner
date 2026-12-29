@@ -1,5 +1,6 @@
 import { html, useState } from "../preact.js";
 import { brichTimerAb, gelaufenMs, pausiere, schliesseTimer, starteTimer } from "../aktionen.js";
+import { macheLeicht } from "../aktionen-mehr.js";
 import { setzeUi } from "../store.js";
 import { useJetzt } from "../uhr.js";
 import { aktiveZiele } from "../logik/lage.js";
@@ -41,7 +42,9 @@ export function Timer({ daten }) {
   </div>`;
 }
 
-export function KeinBock({ id, daten }) {
+export function KeinBock({ id, daten, heute }) {
+  // Nur einmal am Tag, und nur, wenn für ein Ziel eine kleine Version hinterlegt ist.
+  const leicht = !daten.tage[heute]?.leicht && aktiveZiele(daten.ziele).some((z) => z.klein);
   const a = daten.aufgaben[id];
   const ziel = daten.ziele[a?.zielId];
   const warum = (ziel ?? aktiveZiele(daten.ziele)[0])?.warum;
@@ -51,6 +54,7 @@ export function KeinBock({ id, daten }) {
     <p class="unter">${a?.handgriff ? `${a.handgriff}. ` : ""}Nur 5 Minuten. Danach darfst du aufhören.</p>
     <div class="handlung"><button type="button" class="knopf" onClick=${() => starteTimer(id, "fuenf")}>5 Minuten starten</button>
       ${ziel?.klein && html`<button type="button" class="kontur" onClick=${() => starteTimer(id, "klein")}>10 Minuten: ${ziel.klein}</button>`}
+      ${leicht && html`<button type="button" class="kontur" onClick=${macheLeicht}>Leichtester Tag</button>`}
       <button type="button" class="leise" onClick=${() => setzeUi({ keinBock: null })}>Heute nicht</button></div>
   </div>`;
 }

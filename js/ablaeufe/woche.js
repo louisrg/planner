@@ -5,7 +5,7 @@ import { formatDauer, formatKurz, formatSpanne, nachbarWoche, tageDerWoche } fro
 import { BREMSEN, WOCHE } from "../logik/fragen.js";
 import { aktiveZiele } from "../logik/lage.js";
 import { wochenStand } from "../logik/gewohnheit.js";
-import { etappeVon, freieBloecke, quartalAm, wegVon } from "../logik/rueckblick.js";
+import { etappeVon, quartalAm, quartalsziele } from "../logik/rueckblick.js";
 import { Chip, Textfeld, formatZahl } from "../teile/teile.js";
 import { Gefuehrt, Zahlen, standSchritt } from "./gefuehrt.js";
 
@@ -18,9 +18,10 @@ export const wochenZeilen = (b, gewohnheiten, woche) => [
   ...Object.values(gewohnheiten).map((g) => { const s = wochenStand(g, woche); return s.von > 0 && [g.titel, s.fertig, `von ${s.von}`]; }),
 ];
 
+const TODOS = 6;                                // mehr To-dos je Ziel und Woche werden unübersichtlich
 const ARTEN = [["normal", "Normale Woche"], ["klausur", "Klausurwoche"], ["ferien", "Ferien"]];
 
-export function WocheAblauf({ id: woche, daten, heute }) {
+export function WocheAblauf({ id: woche, daten }) {
   const da = daten.rueckblicke[woche];
   const ziele = aktiveZiele(daten.ziele);
   const neu = nachbarWoche(woche, 1);
@@ -28,27 +29,18 @@ export function WocheAblauf({ id: woche, daten, heute }) {
   const w = daten.wochen[neu];
   const q = quartalAm(tageDerWoche(neu)[3]);     // das Quartal der neuen Woche
 
+  // Je Ziel die To-dos der neuen Woche, mit Blick auf das, was bis zum Quartalsende stehen soll.
   const planSchritt = (z) => ({
-    key: `plan-${z.id}`, frage: `Was schaffst du nächste Woche für „${z.titel}“?`,
-    hilfe: `${wegVon(z, q.nr) ? `Dein Weg: ${wegVon(z, q.nr)}. ` : ""}Ziel bis ${q.kurz}: ${formatZahl(etappeVon(z, q.nr))} ${z.einheit}.`,
+    key: `plan-${z.id}`, frage: `Was machst du nächste Woche für „${z.titel}“?`,
+    hilfe: `Bis ${q.kurz}: ${quartalsziele(z, q.nr).filter((m) => !m.erledigt).map((m) => m.text).join(", ") || `${formatZahl(etappeVon(z, q.nr))} ${z.einheit}`}.`,
     zeigt: ({ a, setze }) => {
-      const mein = { text: "", bloecke: 2, ...a.plan?.[z.id] };
-      const setzeMein = (teil) => setze({ plan: { ...a.plan, [z.id]: { ...mein, ...teil } } });
-      const vorschlaege = [...new Set([
-        ...(z.quartale?.[q.nr]?.meilensteine ?? []).filter((m) => !m.erledigt).map((m) => m.text),
-        ...Object.values(daten.aufgaben).filter((x) => x.status === "offen" && !x.datum && x.zielId === z.id).map((x) => x.titel),
-        daten.wochen[woche]?.ziele?.find((x) => x.zielId === z.id)?.text,
-      ].filter(Boolean))].slice(0, 4);
-      const art = artDerWoche(a);
-      const stand = { ...daten, wochen: { ...daten.wochen, [neu]: { ...w, ferien: art === "ferien", klausur: art === "klausur" } } };
-      const mitgenommen = offene.filter((x) => a.offen?.[x.id] !== "weg").length;
-      const verplant = Object.values(a.plan ?? {}).reduce((n, p) => n + (p.text?.trim() ? p.bloecke ?? 0 : 0), 0);
-      const frei = freieBloecke(neu, { heute, daten: stand }) - mitgenommen - verplant;
-      return html`<${Textfeld} wert=${mein.text} name="Wochenziel" zeilen=${1} tu=${(text) => setzeMein({ text: text.replace(/\n/g, " ").slice(0, 120) })} />
-        ${vorschlaege.length > 0 && html`<div class="chips">${vorschlaege.map((v) => html`<${Chip} key=${v} an=${mein.text === v} tu=${() => setzeMein({ text: v.slice(0, 120) })}>${v}<//>`)}</div>`}
-        <p class="unter">Wie viele Blöcke zu 50 Minuten brauchst du dafür?</p>
-        <div class="chips">${[0, 1, 2, 3, 4, 5].map((n) => html`<${Chip} key=${n} an=${mein.bloecke === n} tu=${() => setzeMein({ bloecke: n })}>${n}<//>`)}</div>
-        <p class="meta abstand" role="status">${frei >= 0 ? `Platz ist noch für ${frei} ${frei === 1 ? "Block" : "Blöcke"}.` : `${-frei} ${frei === -1 ? "Block passt" : "Blöcke passen"} nicht mehr in die Woche.`}</p>`;
+      const todos = a.plan?.[z.id]?.todos ?? [];
+      const letztes = todos.reduce((n, t, i) => ((t ?? "").trim() ? i : n), -1);
+      const felder = [...todos.slice(0, letztes + 1), ""].slice(0, TODOS);
+      const warten = Object.values(daten.aufgaben).filter((x) => x.status === "offen" && !x.datum && x.zielId === z.id).map((x) => x.titel);
+      return html`${felder.map((t, i) => html`<input key=${i} class="feld zeile" maxlength="120" autocomplete="off" aria-label=${`To-do ${i + 1}`} placeholder=${i ? "Noch ein To-do" : "Ein To-do für die Woche"} value=${t}
+        onInput=${(e) => setze({ plan: { ...a.plan, [z.id]: { todos: felder.map((x, j) => (j === i ? e.target.value : x)) } } })} />`)}
+        ${warten.length > 0 && html`<p class="meta abstand">Steht schon auf der Liste: ${warten.join(", ")}.</p>`}`;
     },
   });
 
@@ -68,7 +60,7 @@ export function WocheAblauf({ id: woche, daten, heute }) {
   ].filter(Boolean);
 
   const anfang = { artWoche: w?.ferien ? "ferien" : w?.klausur ? "klausur" : "normal",
-    plan: Object.fromEntries((w?.ziele ?? []).map((x) => [x.zielId, { text: x.text, bloecke: 0 }])), ...da?.antworten };
-  return html`<${Gefuehrt} kopf="Wochenrückblick" schritte=${schritte} start=${da?.schritt ?? 0} antworten=${anfang} ende="In den Kalender"
+    ...da?.antworten };
+  return html`<${Gefuehrt} kopf="Wochenrückblick" schritte=${schritte} start=${da?.schritt ?? 0} antworten=${anfang} ende="Woche steht"
     merke=${(a, n) => merke(woche, "woche", a, n)} fertig=${(a) => schliesseWocheAb(woche, a)} zu=${schliesse} />`;
 }

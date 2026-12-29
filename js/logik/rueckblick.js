@@ -33,8 +33,9 @@ export function planQuartal(heute, rueckblicke) {
   const q = quartalAm(heute);
   return q.nr < 4 && rueckblicke[q.id]?.am ? QUARTALE[q.nr] : q;
 }
-export const wegVon = (ziel, nr) => ziel.quartale?.[nr]?.weg ?? "";
-export const planStand = (ziele, nr) => ({ offen: ziele.filter((z) => !wegVon(z, nr)), fertig: ziele.filter((z) => wegVon(z, nr)).length, von: ziele.length });
+// Die Ziele eines Quartals: höchstens drei je Jahresziel, zum Abhaken. Geplant ist ein Quartal, sobald eins dasteht.
+export const quartalsziele = (ziel, nr) => ziel.quartale?.[nr]?.meilensteine ?? [];
+export const planStand = (ziele, nr) => ({ offen: ziele.filter((z) => !quartalsziele(z, nr).length), fertig: ziele.filter((z) => quartalsziele(z, nr).length).length, von: ziele.length });
 
 const fertig = (r) => Boolean(r?.am);
 
