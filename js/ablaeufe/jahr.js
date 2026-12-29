@@ -8,7 +8,6 @@ import { aktiveZiele } from "../logik/lage.js";
 import { quartalAm } from "../logik/rueckblick.js";
 import { Chip, Symbol, Textfeld, formatZahl } from "../teile/teile.js";
 import { Gefuehrt } from "./gefuehrt.js";
-import { Quartalsziel } from "./quartal.js";
 
 // Die Teile je Ziel stehen in der Mitte, nach dem Blick auf das Ganze.
 export const alleTeile = (daten) => [
@@ -88,14 +87,13 @@ export function TiefeAblauf({ id, zurueck, schritt, daten, heute }) {
       <label>Wenn<input class="feld" maxlength="160" placeholder="ich nach der Schule zum Handy greife" value=${a.wenn} onInput=${(e) => setze({ wenn: e.target.value })} /></label>
       <label>dann<input class="feld" maxlength="160" placeholder="lege ich es in die Küche und öffne die Liste" value=${a.dann} onInput=${(e) => setze({ dann: e.target.value })} /></label>` },
     { key: "klein", frage: "Was davon schaffst du an einem schlechten Tag in 10 Minuten?", zeigt: ({ a, setze }) => html`<input class="feld weit" maxlength="120" aria-label="Kleine Version" value=${a.klein} onInput=${(e) => setze({ klein: e.target.value })} />` },
-    { key: "quartal", frage: `Was muss bis ${q.kurz} passiert sein?`, hilfe: "Höchstens drei Meilensteine, die du abhaken kannst.", zeigt: ({ a, setze }) => html`<${Quartalsziel} ziel=${z} q=${q} wert=${a} tu=${setze} />` },
   ];
   const t = z.tiefe ?? {};
   const antworten = { titel: z.titel, zielwert: formatZahl(z.ziel), ...Object.fromEntries(Object.keys(TIEFE).map((k) => [k, t[k] ?? ""])),
-    satz: z.warum ?? "", wenn: z.wenn ?? "", dann: z.dann ?? "", klein: z.klein ?? "", meilensteine: z.quartale?.[q.nr]?.meilensteine?.map((m) => m.text) ?? [] };
+    satz: z.warum ?? "", wenn: z.wenn ?? "", dann: z.dann ?? "", klein: z.klein ?? "" };
   // Angefangen, aber nicht fertig: bei der ersten leeren Frage weiter.
   const offen = z.tiefe && !t.fertig ? schritte().findIndex((s) => s.key in antworten && !antworten[s.key]) : 0;
   const zu = () => (zurueck ? zeige({ art: zurueck }) : (schliesse(), setzeUi({ ziel: id })));
-  return html`<${Gefuehrt} kopf=${z.titel} schritte=${schritte} start=${schritt ?? (offen < 0 ? 9 : offen)} antworten=${antworten}
+  return html`<${Gefuehrt} kopf=${z.titel} schritte=${schritte} start=${schritt ?? (offen < 0 ? 8 : offen)} antworten=${antworten}
     merke=${(a) => merkeTiefe(id, a, q.nr)} fertig=${(a) => { const ok = merkeTiefe(id, a, q.nr, true); if (ok) zu(); return ok; }} zu=${zu} />`;
 }

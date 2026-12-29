@@ -5,6 +5,7 @@ import { setzeUi, zeigeAnsicht } from "../store.js";
 import { formatKurz, formatUhr, wochenKey } from "../logik/datum.js";
 import { naechsteFuer } from "../logik/kalender.js";
 import { BEREICHE, abstandWort, aktiveZiele, zielLage } from "../logik/lage.js";
+import { planQuartal, quartalsWoche, wegVon } from "../logik/rueckblick.js";
 import { HOECHSTENS } from "../logik/gewohnheit.js";
 import { Balken, Kaestchen, formatZahl, zahlAusText } from "../teile/teile.js";
 
@@ -44,14 +45,22 @@ function AlsNaechstes({ ziel, daten, heute }) {
     : html`<button type="button" onClick=${() => plane({ schritt: a, zielId: ziel.id })}>${a?.titel ?? "Noch nichts geplant"}<small class="link">Einplanen</small></button>`}</div>`;
 }
 
+// Wo er im Quartal steht: ein Kästchen je Woche.
+function Quartalsstand({ heute }) {
+  const s = quartalsWoche(heute);
+  return html`<div class="quartalsstand"><span>${s.woche ? `Quartal ${s.nr}, Woche ${s.woche} von ${s.von}` : "Quartal 1 beginnt am 4. Januar"}</span>
+    <i class="kette" aria-hidden="true">${s.wochen.map((w, i) => html`<b key=${w} class=${i + 1 < s.woche ? "an" : i + 1 === s.woche ? "laufend" : ""} />`)}</i></div>`;
+}
+
 export function Ziele({ daten, schmal, heute }) {
   const ziele = aktiveZiele(daten.ziele);
   const ruhende = Object.values(daten.ziele).filter((z) => z.ruht);
   const wochen = Object.values(daten.wochen);
   const woche = wochenKey(heute);
+  const { nr } = planQuartal(heute, daten.rueckblicke);
   const platz = BEREICHE.some((b) => ziele.filter((z) => z.bereich === b).length < 2);
   return html`<section class="ziele" aria-label="Ziele">
-    <h1 class="titel">2027</h1>
+    <header><h1 class="titel">2027</h1><${Quartalsstand} heute=${heute} /></header>
     <ul>${ziele.map((z) => {
       const l = zielLage(z, wochen, heute);
       const eintrag = daten.wochen[woche]?.ziele?.find((x) => x.zielId === z.id);
@@ -63,9 +72,9 @@ export function Ziele({ daten, schmal, heute }) {
         <${Stand} ziel=${z} wert=${l.ist} />
         <div class="mitte">
           <button type="button" class="zieltitel" onClick=${() => setzeUi({ ziel: z.id })}>${z.titel}</button>
-          ${z.warum && html`<p>${z.warum}</p>`}
+          ${wegVon(z, nr) ? html`<p class="weg">Dein Weg: ${wegVon(z, nr)}</p>` : html`<p>${z.warum} <button type="button" class="leise" onClick=${() => zeige({ art: "plan", id: z.id, nr })}>Quartal planen</button></p>`}
           <${Balken} anteil=${l.anteil} soll=${l.sollAnteil} etappen=${l.etappenAnteile} />
-          <p class="meta">${abstandWort(l, formatZahl)} ${l.etappe.name} bis ${l.etappe.bis}: ${formatZahl(l.etappe.wert)}</p>
+          <p class="meta">${abstandWort(l, formatZahl)} Bis ${l.etappe.bis}: ${formatZahl(l.etappe.wert)}${l.etappe.name === "Etappe" ? `, bis 31.12.: ${formatZahl(z.ziel)}` : ""}</p>
         </div>
         <div><${Wochenziel} ziel=${z} woche=${woche} eintrag=${eintrag} /><${AlsNaechstes} ziel=${z} daten=${daten} heute=${heute} /></div>
       </li>`;

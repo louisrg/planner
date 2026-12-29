@@ -170,6 +170,10 @@ p.alarm { min-height: 24px; margin-top: 16px; font-size: 15px; }
 .fuss .kontur, .fuss .knopf { margin-left: auto; }
 
 /* ---------- Ziele ---------- */
+.ziele header { display: flex; align-items: center; justify-content: space-between; gap: 8px 24px; flex-wrap: wrap; }
+.quartalsstand { display: flex; align-items: center; gap: 16px; font-size: 15px; color: var(--grau); } .kette { display: flex; gap: 3px; }
+.kette b { width: 14px; height: 14px; border-radius: 2px; background: var(--linie); } .kette .an { background: var(--tinte); } .kette .laufend { background: var(--marker); }
+.mitte p.weg { color: var(--tinte); } div.weg { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; font-weight: 600; overflow-wrap: anywhere; } div.weg .leise { flex: none; font-weight: 400; }
 .ziele ul { margin-top: 24px; }
 .ziele li { display: grid; grid-template-columns: 180px minmax(0, 1fr) minmax(220px, 320px); gap: clamp(32px, 4vw, 56px); padding: 32px 0; border-top: 1px solid var(--linie); align-items: start; }
 .stand { display: block; } .stand span { display: block; margin-top: 12px; color: var(--grau); }
@@ -203,6 +207,7 @@ main > .ablauf { max-width: 600px; padding-top: 32px; }
 .timer .frage { margin-top: 16px; } .timer .handlung { justify-content: center; } .timer.links .handlung { justify-content: flex-start; }
 
 /* ---------- Geführte Abläufe ---------- */
+.ablaufkopf .leise { flex: none; white-space: nowrap; }
 .ablaufkopf { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; margin-bottom: 16px; }
 .schritt { animation: schritt 160ms ease-out; }
 @keyframes schritt { from { opacity: 0; transform: translateX(8px); } }
@@ -326,7 +331,7 @@ main > .ablauf { max-width: 600px; padding-top: 32px; }
 .schmal .tagwahl { margin-bottom: 8px; } .schmal .tagwahl button { padding: 4px 0; min-height: 44px; } .schmal .tagwahl b { font-size: 15px; }
 .schmal .gitter { height: calc(var(--stunden) * 46px); margin: 10px 0; }
 .schmal .ablage { flex-wrap: nowrap; overflow-x: auto; padding-top: 8px; font-size: 13px; scrollbar-width: none; } .schmal .ablage > * { flex: none; } 
-.schmal .ziele ul { margin-top: 12px; } .schmal .ziele li { display: block; padding: 0; }
+.schmal .quartalsstand { width: 100%; justify-content: space-between; font-size: 13px; } .schmal .kette b { width: 9px; height: 9px; } .schmal .ziele ul { margin-top: 12px; } .schmal .ziele li { display: block; padding: 0; }
 .kompakt { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 16px; align-items: baseline; width: 100%; padding: 16px 0; }
 .kompakt .balken, .kompakt .meta { grid-column: 1 / -1; } .kompakt .balken { height: 6px; } .kompakt .balken u { top: -3px; height: 12px; }
 .schmal .zieltitel { font-size: 15px; } .kurzstand { font-size: 13px; color: var(--grau); font-variant-numeric: tabular-nums; } .kurzstand b { font-size: 17px; color: var(--tinte); }

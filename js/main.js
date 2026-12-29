@@ -21,6 +21,7 @@ import { KeinBock, Timer } from "./ablaeufe/timer.js";
 import { ZielBearbeiten } from "./ablaeufe/ziel.js";
 import { Gewohnheit } from "./ablaeufe/gewohnheit.js";
 import { Jahresplan, TeilAblauf, TiefeAblauf } from "./ablaeufe/jahr.js";
+import { PlanAblauf } from "./ablaeufe/plan.js";
 import { QuartalAblauf } from "./ablaeufe/quartal.js";
 import { AbendAblauf, Neustart } from "./ablaeufe/tag.js";
 import { WocheAblauf } from "./ablaeufe/woche.js";
@@ -30,7 +31,7 @@ const SCHMAL = matchMedia("(max-width: 759px)");
 const TABS = [["heute", "Heute"], ["kalender", "Kalender"], ["ziele", "Ziele"], ["rueckblick", "Rückblick"], ["verlauf", "Verlauf"]];
 const SEITEN = { heute: Heute, kalender: Kalender, ziele: Ziele, rueckblick: Rueckblick, verlauf: Verlauf, mehr: Mehr };
 // Was die ganze Seite füllt, und was eine Ebene tiefer liegt und die Leiste behält.
-const ABLAEUFE = { woche: WocheAblauf, quartal: QuartalAblauf, teil: TeilAblauf, tiefe: TiefeAblauf, abend: AbendAblauf };
+const ABLAEUFE = { woche: WocheAblauf, quartal: QuartalAblauf, teil: TeilAblauf, tiefe: TiefeAblauf, abend: AbendAblauf, plan: PlanAblauf };
 const UNTERSEITEN = { jahresplan: Jahresplan, lesen: Lesen, gewohnheit: Gewohnheit };
 
 function useSchmal() {
@@ -72,7 +73,7 @@ function App({ anmeldung, abmelden }) {
   if (keinBock) return rahmen(html`<${KeinBock} id=${keinBock} daten=${daten} />`);
   if (zielform) return rahmen(html`<${ZielBearbeiten} key=${zielform} id=${zielform} daten=${daten} />`);
   const Ablauf = ABLAEUFE[ablauf?.art];
-  if (Ablauf) return rahmen(html`<${Ablauf} key=${ablauf.id} ...${ablauf} daten=${daten} heute=${heute} />`);
+  if (Ablauf) return rahmen(html`<${Ablauf} key=${`${ablauf.art}-${ablauf.id}`} ...${ablauf} daten=${daten} heute=${heute} />`);
 
   // Zuerst kommt, was er sich gestern Abend vorgenommen hat, sonst die früheste offene Aufgabe.
   const offene = aufgabenDesTages(heute, daten.aufgaben).filter((a) => a.status === "offen");

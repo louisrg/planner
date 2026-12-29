@@ -6,7 +6,7 @@ import { nachbarWoche, plusTage, tageDerWoche, wochenKey } from "./logik/datum.j
 import { gibPlaetze, naechsterPlatz } from "./logik/kalender.js";
 import { bilanz } from "./logik/rechnen.js";
 import { aktiveZiele, etappenVorschlag } from "./logik/lage.js";
-import { QUARTALE } from "./logik/rueckblick.js";
+import { QUARTALE, planStand } from "./logik/rueckblick.js";
 import { zahlAusText } from "./logik/zahl.js";
 
 export const zeige = (ablauf) => setzeUi({ ...ZU, entwurf: null, ablauf });
@@ -38,8 +38,8 @@ export const loescheGewohnheit = (id) => speichere([{ art: "loesche", pfad: `gew
 
 export const neuerSchritt = (zielId, titel) => speichere([setzen(`aufgaben/${speicher.neueId()}`, neueAufgabe({ zielId, titel }))]);
 
-// quartale: { "1": { meilensteine: [{ text, erledigt }] } }
-export const setzeMeilensteine = (ziel, nr, meilensteine) => speichere([aendern(`ziele/${ziel.id}`, { quartale: { ...ziel.quartale, [nr]: { meilensteine } } })]);
+// quartale: { "1": { meilensteine: [{ text, erledigt }], rueck, wege: [text], weg } }
+export const setzeMeilensteine = (ziel, nr, meilensteine) => speichere([aendern(`ziele/${ziel.id}`, { quartale: { ...ziel.quartale, [nr]: { ...ziel.quartale?.[nr], meilensteine } } })]);
 export const lasseRuhen = (id, ruht) => speichere([aendern(`ziele/${id}`, { ruht })]);
 
 // ---------- Ein geführter Ablauf merkt sich jede Antwort ----------
@@ -108,7 +108,12 @@ export function schliesseQuartalAb(q, a) {
     ...Object.entries(zieleAusQuartal(naechstes, a)).map(([id, felder]) => aendern(`ziele/${id}`, felder)),
     abschluss(q.id, "quartal", a),
   ], { aktiv: true });
-  if (ok) { schliesse(); zeigeAnsicht("ziele"); }
+  if (ok) {
+    // Gleich weiter mit dem Plan für das neue Quartal, solange der Rückblick noch frisch ist.
+    const offen = naechstes && planStand(aktiveZiele(zustand.ziele), naechstes.nr).offen[0];
+    if (offen) zeige({ art: "plan", id: offen.id, nr: naechstes.nr });
+    else { schliesse(); zeigeAnsicht("ziele"); }
+  }
   return ok;
 }
 function zieleAusQuartal(naechstes, a) {
@@ -129,7 +134,7 @@ function quartalsFelder(z, nr, { etappe, meilensteine }) {
   const texte = (meilensteine ?? []).map((t) => (t ?? "").trim()).filter(Boolean);
   return {
     ...(wert != null && nr < 4 ? { etappen: z.etappen.map((x, i) => (i === nr - 1 ? wert : x)) } : {}),
-    ...(meilensteine ? { quartale: { ...z.quartale, [nr]: { meilensteine: texte.map((text) => ({ text, erledigt: Boolean(bisher.find((m) => m.text === text)?.erledigt) })) } } } : {}),
+    ...(meilensteine ? { quartale: { ...z.quartale, [nr]: { ...z.quartale?.[nr], meilensteine: texte.map((text) => ({ text, erledigt: Boolean(bisher.find((m) => m.text === text)?.erledigt) })) } } } : {}),
   };
 }
 
@@ -148,6 +153,20 @@ export function merkeTiefe(id, a, nr, fertig = false) {
     etappen, ...quartalsFelder({ ...z, etappen }, nr, wert === z.ziel ? a : { ...a, etappe: null }),
   };
   return speichere([aendern(`ziele/${id}`, felder)], { aktiv: true });
+}
+
+// ---------- Quartalsplan ----------
+
+// Eine neue Jahreszahl verteilt die Etappen neu. unterwegs: Der Weg gilt erst nach dem letzten Schritt als gewählt.
+export function merkePlan(id, nr, a, unterwegs = false) {
+  const z = zustand.ziele[id];
+  const jahr = zahlAusText(a.zielwert ?? "");
+  const wert = jahr != null && jahr !== z.start ? jahr : z.ziel;
+  const mitJahr = wert === z.ziel ? z : { ...z, ziel: wert, etappen: etappenVorschlag(z.start, wert) };
+  const felder = { ziel: wert, etappen: mitJahr.etappen, ...quartalsFelder(mitJahr, nr, a) };
+  const quartale = felder.quartale ?? { ...z.quartale };
+  quartale[nr] = { ...quartale[nr], rueck: (a.rueck ?? "").trim(), wege: (a.wege ?? []).map((w) => (w ?? "").trim()).filter(Boolean), weg: unterwegs ? z.quartale?.[nr]?.weg ?? "" : a.weg.trim() };
+  return speichere([aendern(`ziele/${id}`, { ...felder, quartale })], { aktiv: true });
 }
 
 // ---------- Jahresplanung ----------

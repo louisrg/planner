@@ -21,6 +21,21 @@ export function wochenImQuartal(q) {
   return liste;
 }
 
+// Die wievielte Woche des Quartals gerade läuft. 0: Das Jahr hat noch nicht angefangen.
+export function quartalsWoche(heute) {
+  const laufend = wochenKey(heute);
+  const q = QUARTALE.find((x) => wochenImQuartal(x).includes(laufend)) ?? (heute < "2027-06-30" ? QUARTALE[0] : QUARTALE[3]);
+  const wochen = wochenImQuartal(q);
+  return { nr: q.nr, wochen, woche: laufend < wochen[0] ? 0 : (wochen.indexOf(laufend) + 1 || wochen.length), von: wochen.length };
+}
+// Für welches Quartal jetzt geplant wird: Ist der Rückblick geschrieben, schon für das nächste.
+export function planQuartal(heute, rueckblicke) {
+  const q = quartalAm(heute);
+  return q.nr < 4 && rueckblicke[q.id]?.am ? QUARTALE[q.nr] : q;
+}
+export const wegVon = (ziel, nr) => ziel.quartale?.[nr]?.weg ?? "";
+export const planStand = (ziele, nr) => ({ offen: ziele.filter((z) => !wegVon(z, nr)), fertig: ziele.filter((z) => wegVon(z, nr)).length, von: ziele.length });
+
 const fertig = (r) => Boolean(r?.am);
 
 export function wocheFaellig({ heute, profil, rueckblicke, wochen }) {

@@ -14,6 +14,11 @@ export const QUARTAL = {
   aufhoeren: "Womit hörst du auf?",
   fokus: "Was ist die eine Sache, die in den nächsten drei Monaten zählt?",
 };
+export const WEGE = 5;
+export const PLAN = {
+  rueckJahr: "Was lief hier 2026 nicht gut, und wo wolltest du eigentlich hin?",
+  rueck: "Was lief hier im letzten Quartal nicht gut?",
+};
 export const TIEFE = {
   warum1: "Warum willst du das?",
   warum2: "Und warum ist dir das wichtig?",

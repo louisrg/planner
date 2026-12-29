@@ -7,7 +7,7 @@ import { wochenKey } from "../logik/datum.js";
 import { schritteFuer } from "../logik/kalender.js";
 import { TIEFE } from "../logik/fragen.js";
 import { abstandWort, zielLage } from "../logik/lage.js";
-import { QUARTALE, etappeVon, quartalAm } from "../logik/rueckblick.js";
+import { QUARTALE, etappeVon, planQuartal, wegVon } from "../logik/rueckblick.js";
 import { Balken, Chip, Kaestchen, formatZahl } from "../teile/teile.js";
 import { Stand, Wochenziel } from "./ziele.js";
 
@@ -19,7 +19,7 @@ function Dazu({ platzhalter, tu }) {
 
 export function Zielseite({ id, daten, heute }) {
   const z = daten.ziele[id];
-  const [nr, setNr] = useState(quartalAm(heute).nr);
+  const [nr, setNr] = useState(planQuartal(heute, daten.rueckblicke).nr);
   const [offen, setOffen] = useState(false);
   const q = QUARTALE[nr - 1];
   const l = zielLage(z, Object.values(daten.wochen), heute);
@@ -39,6 +39,8 @@ export function Zielseite({ id, daten, heute }) {
       <p class="meta">${abstandWort(l, formatZahl) || `Bis ${l.etappe.bis}: ${formatZahl(l.etappe.wert)}`}</p>
       <div class="chips eng quartale">${QUARTALE.map((x) => html`<${Chip} key=${x.nr} an=${x.nr === nr} tu=${() => setNr(x.nr)}>bis ${x.kurz}<//>`)}</div>
       <p class="unter quartalszahl"><b>${formatZahl(etappeVon(z, nr))}</b> ${z.einheit} bis ${q.kurz}</p>
+      ${wegVon(z, nr) ? html`<p class="wort">Dein Weg</p><div class="weg"><p>${wegVon(z, nr)}</p><button type="button" class="leise" onClick=${() => zeige({ art: "plan", id, nr })}>Ändern</button></div>`
+        : html`<div class="handlung"><button type="button" class="kontur" onClick=${() => zeige({ art: "plan", id, nr })}>Quartal planen</button><span class="meta">5 Fragen, 5 Minuten</span></div>`}
       <ul class="danach steine">${steine.map((m, i) => html`<li key=${m.text} class=${m.erledigt ? "fertig" : ""}><${Kaestchen} an=${m.erledigt} name=${m.text} tu=${() => setzeMeilensteine(z, nr, steine.map((x, j) => (j === i ? { ...x, erledigt: !x.erledigt } : x)))} />
         <span class="was">${m.text}</span><button type="button" class="leise" aria-label=${`${m.text} entfernen`} onClick=${() => setzeMeilensteine(z, nr, steine.filter((x) => x !== m))}>Weg</button></li>`)}</ul>
       ${steine.length < 3 && html`<${Dazu} key=${nr} platzhalter="+ Meilenstein" tu=${(text) => setzeMeilensteine(z, nr, [...steine, { text, erledigt: false }])} />`}

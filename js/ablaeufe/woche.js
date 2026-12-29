@@ -1,11 +1,11 @@
 // Der Wochenrückblick: Zahlen, drei Fragen, und am Ende steht die neue Woche im Kalender.
 import { html } from "../preact.js";
 import { artDerWoche, merke, offeneDerWoche, schliesse, schliesseWocheAb, zahlenDerWoche } from "../aktionen-mehr.js";
-import { formatDauer, formatKurz, formatSpanne, nachbarWoche } from "../logik/datum.js";
+import { formatDauer, formatKurz, formatSpanne, nachbarWoche, tageDerWoche } from "../logik/datum.js";
 import { BREMSEN, WOCHE } from "../logik/fragen.js";
 import { aktiveZiele } from "../logik/lage.js";
 import { wochenStand } from "../logik/gewohnheit.js";
-import { etappeVon, freieBloecke, quartalAm } from "../logik/rueckblick.js";
+import { etappeVon, freieBloecke, quartalAm, wegVon } from "../logik/rueckblick.js";
 import { Chip, Textfeld, formatZahl } from "../teile/teile.js";
 import { Gefuehrt, Zahlen, standSchritt } from "./gefuehrt.js";
 
@@ -26,11 +26,11 @@ export function WocheAblauf({ id: woche, daten, heute }) {
   const neu = nachbarWoche(woche, 1);
   const offene = offeneDerWoche(woche);
   const w = daten.wochen[neu];
-  const q = quartalAm(heute);
+  const q = quartalAm(tageDerWoche(neu)[3]);     // das Quartal der neuen Woche
 
   const planSchritt = (z) => ({
     key: `plan-${z.id}`, frage: `Was schaffst du nächste Woche für „${z.titel}“?`,
-    hilfe: `Ziel bis ${q.kurz}: ${formatZahl(etappeVon(z, q.nr))} ${z.einheit}.`,
+    hilfe: `${wegVon(z, q.nr) ? `Dein Weg: ${wegVon(z, q.nr)}. ` : ""}Ziel bis ${q.kurz}: ${formatZahl(etappeVon(z, q.nr))} ${z.einheit}.`,
     zeigt: ({ a, setze }) => {
       const mein = { text: "", bloecke: 2, ...a.plan?.[z.id] };
       const setzeMein = (teil) => setze({ plan: { ...a.plan, [z.id]: { ...mein, ...teil } } });
