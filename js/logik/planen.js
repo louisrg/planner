@@ -46,15 +46,49 @@ export function tagesQuote(gewohnheiten, tag) {
   return { fertig, von };
 }
 // Der ganze Monat bis heute. Der heutige Tag ist noch nicht vorbei: Von ihm zählt erst, was schon geschafft ist.
-export function monatsQuote(gewohnheiten, monat, heute) {
+export function monatsQuote(gewohnheiten, monat, heute, quote = (tag) => tagesQuote(gewohnheiten, tag)) {
   let [fertig, von] = [0, 0];
   for (const tag of tageImMonat(monat).tage.filter((d) => d <= heute)) {
-    const q = tagesQuote(gewohnheiten, tag);
+    const q = quote(tag);
     fertig += q.fertig;
     von += tag === heute ? q.fertig : q.von;
   }
   return { fertig, von };
 }
+// ---------- Handyzeit als Gewohnheit ----------
+
+export const HANDY_LIMIT = 60;
+export const HANDY_ANFANG = "2026-01-01";
+// Das Limit, das an dem Tag galt. Ohne Verlauf gilt das Limit von jetzt.
+export function handyLimit(profil, tag) {
+  const limits = profil?.handy?.limits ?? {};
+  const ab = Object.keys(limits).filter((k) => k <= tag).sort().pop();
+  return (ab != null ? limits[ab] : null) ?? profil?.handy?.zielMin ?? HANDY_LIMIT;
+}
+// Ein Limit in Worten: "30 min", "1 h", "1,5 h".
+export const limitWort = (min) => (min < 60 ? `${min} min` : min % 60 === 0 ? `${min / 60} h` : `${Math.floor(min / 60)},${Math.floor(((min % 60) * 10) / 60)} h`);
+// Die Handyzeit eines Tages in Minuten, wie sie das iPhone gezählt hat. null: keine Angabe.
+export const handyzeit = (daten, tag) => daten.tage?.[tag]?.handyMin ?? daten.profil?.handy?.tage?.[tag] ?? null;
+// Unter dem Limit geblieben? Genau das Limit zählt noch als geschafft.
+export const handyGeschafft = (min, profil, tag) => min <= handyLimit(profil, tag);
+// So viele Tage in Folge unter dem Limit, bis gestern. Ein Tag ohne Angabe beendet die Reihe.
+// Der heutige Tag zählt erst, wenn er vorbei ist. Ist er schon über dem Limit, ist die Reihe gerissen.
+export function handyStreak(profil, heute, min) {
+  const m = min(heute);
+  if (m != null && !handyGeschafft(m, profil, heute)) return 0;
+  let n = 0;
+  for (let tag = plusTage(heute, -1); ; tag = plusTage(tag, -1)) {
+    const wert = min(tag);
+    if (wert == null || !handyGeschafft(wert, profil, tag)) return n;
+    n += 1;
+  }
+}
+// Die Gewohnheiten eines Tages zusammen mit der Handyzeit, wenn es für den Tag eine Angabe gibt.
+export function tagesQuoteMitHandy(gewohnheiten, tag, profil, handyMin) {
+  const q = tagesQuote(gewohnheiten, tag);
+  return handyMin == null ? q : { fertig: q.fertig + (handyGeschafft(handyMin, profil, tag) ? 1 : 0), von: q.von + 1 };
+}
+
 // Die Tage eines Monats ("2027-03") und wie viele leere Felder vor dem Ersten stehen (Montag zuerst).
 export function tageImMonat(monat) {
   const tage = [];

@@ -6,7 +6,7 @@ import { setzeUi, zeigeAnsicht } from "../store.js";
 import { formatDauer, formatLang, formatSpanne, formatStunden, formatUhr, plusTage, wochenKey, wochentag } from "../logik/datum.js";
 import { aufgabenDesTages } from "../logik/kalender.js";
 import { BEREICHE, zielLage } from "../logik/lage.js";
-import { FOKUS_WAHL, jahresziele, lageWort, quartalszieleIm, todosOhneZeit } from "../logik/planen.js";
+import { FOKUS_WAHL, handyLimit, handyzeit, jahresziele, lageWort, quartalszieleIm, todosOhneZeit } from "../logik/planen.js";
 import { fokusMin, restAufgabe } from "../logik/rechnen.js";
 import { Raster } from "../teile/raster.js";
 import { geschafft, streak, vorgesehen } from "../logik/gewohnheit.js";
@@ -89,13 +89,13 @@ function OhneJetzt({ daten, heute, jetztMin, liste, abendOffen }) {
   </div>`;
 }
 
-// Die Internetseite misst nichts. Sie zeigt, was das iPhone gezählt hat, neben dem Limit.
+// Die Internetseite misst nichts. Sie zeigt, was das iPhone gezählt hat, neben dem Limit, das an dem Tag galt.
 function Handyzeit({ daten, heute }) {
   const gestern = plusTage(heute, -1);
-  const tag = daten.tage[heute]?.handyMin != null ? heute : daten.tage[gestern]?.handyMin != null ? gestern : null;
+  const tag = handyzeit(daten, heute) != null ? heute : handyzeit(daten, gestern) != null ? gestern : null;
   if (!tag) return null;
-  const min = daten.tage[tag].handyMin;
-  const limit = daten.profil.handy?.zielMin ?? 60;
+  const min = handyzeit(daten, tag);
+  const limit = handyLimit(daten.profil, tag);
   const ueber = min > limit;
   const abstand = ueber ? `${formatDauer(min - limit)} über deinem Limit` : tag === heute ? `noch ${formatDauer(limit - min)} bis zu deinem Limit` : `${formatDauer(limit - min)} unter deinem Limit`;
   return html`<p class=${`handyzeit ${ueber ? "ueber" : ""}`}><span>Handyzeit ${tag === heute ? "heute" : "gestern"}</span><b>${formatStunden(min)}</b><span>${abstand}</span></p>`;
@@ -170,7 +170,6 @@ export function Heute({ daten, schmal, heute, jetztMin, jetztId, klemmt }) {
       ${rueckblick && html`<div class="streifen"><div><b>Woche abschließen</b><p class="meta">Rückblick auf ${formatSpanne(woche)}, dann die nächste Woche planen. Etwa 10 Minuten.</p></div>
         <div class="handlung"><button type="button" class="leise" onClick=${() => ueberspringe(woche, "woche")}>Überspringen</button>
           <button type="button" class="kontur" onClick=${() => zeige({ art: "woche", id: woche })}>${daten.rueckblicke[woche] ? "Weiter" : "Anfangen"}</button></div></div>`}
-      <${Handyzeit} daten=${daten} heute=${heute} />
       ${leer && html`<${Vorschlaege} daten=${daten} heute=${heute} />`}
       <ul class="danach">
         ${gezeigt.map((a) => html`<li key=${a.id} class=${a.status === "erledigt" ? "fertig" : ""}>
@@ -180,6 +179,7 @@ export function Heute({ daten, schmal, heute, jetztMin, jetztId, klemmt }) {
       ${rest.length > gezeigt.length && html`<button type="button" class="leise" onClick=${() => zeigeAnsicht("kalender")}>${rest.length - gezeigt.length} weitere im Kalender</button>`}
       ${liste.length > 0 && html`<button type="button" class="leise dazu" onClick=${() => oeffneNeu()}>+ Aufgabe</button>`}
       <${Gewohnheiten} daten=${daten} heute=${heute} />
+      <${Handyzeit} daten=${daten} heute=${heute} />
       <div class="unten">${!schmal && !leer && html`<${Zielstreifen} daten=${daten} heute=${heute} />`}${hinweis()}</div>
     </div>
     ${!schmal && html`<div class="rechts"><${Raster} tage=${[heute]} daten=${daten} entwurf=${daten.ui.entwurf} heute=${heute} jetztMin=${jetztMin} jetztId=${abend || daten.timer?.laeuft ? null : jetztId} kopf=${false} /></div>`}

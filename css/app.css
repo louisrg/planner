@@ -290,6 +290,7 @@ main > .ablauf { max-width: 600px; padding-top: 32px; }
 /* ---------- Gewohnheiten ---------- */
 .gewohnheitenseite .zweispaltig { margin-top: 24px; } .gewohnheitenseite .gewohnheiten { max-width: none; margin-top: 0; }
 .gewohnheitenseite .gewohnheiten li > span:first-child { width: 22px; }
+.handyzeile .was { display: flex; align-items: center; } .handyzeile .zeichen { font-weight: 700; text-align: center; } .handyzeile.ueber .was, .handyzeile.ueber .zeichen { color: var(--alarm); }
 .monat { max-width: 440px; }
 .monatskopf { display: flex; align-items: center; gap: 4px; } .monatskopf b { flex: 1; font-weight: 600; } .monatskopf span { margin-right: 8px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .pfeil:disabled { opacity: 0.3; cursor: default; }

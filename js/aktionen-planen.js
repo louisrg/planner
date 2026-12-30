@@ -9,7 +9,7 @@ import { formatUhr, minAusUhr, nachbarWoche, tageDerWoche, wochenKey, wochentag 
 import { aufgabenDesTages, gibPlaetze } from "./logik/kalender.js";
 import { BEREICH_NAMEN } from "./logik/lage.js";
 import { quartalsziele } from "./logik/rueckblick.js";
-import { OFFEN_MIN, fehlendeFerien, fokusFuerBlock, traeger } from "./logik/planen.js";
+import { HANDY_ANFANG, HANDY_LIMIT, OFFEN_MIN, fehlendeFerien, fokusFuerBlock, traeger } from "./logik/planen.js";
 
 const knapp = (text) => String(text ?? "").trim().slice(0, 120);
 const kurz = (m) => formatUhr(m).replace(/^0/, "");
@@ -138,7 +138,14 @@ export function loescheJahresziel(id) {
 }
 
 // Wie viel Zeit am Tag in den ablenkenden Apps noch in Ordnung ist. Gezählt wird am iPhone.
-export const setzeHandyLimit = (min) => speichere([aendern("profil", { handy: { ...zustand.profil.handy, zielMin: min } })]);
+// Seit wann welches Limit gilt, bleibt stehen: Ein vergangener Tag wird an dem Limit gemessen, das an ihm galt.
+export function setzeHandyLimit(min) {
+  const handy = zustand.profil.handy ?? {};
+  const limits = { ...(handy.limits ?? {}) };
+  if (!Object.keys(limits).length) limits[HANDY_ANFANG] = handy.zielMin ?? HANDY_LIMIT;
+  limits[heute()] = min;
+  return speichere([aendern("profil", { handy: { ...handy, zielMin: min, limits } })]);
+}
 
 // ---------- To-dos ----------
 
