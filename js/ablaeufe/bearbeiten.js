@@ -1,21 +1,26 @@
 // Der Kasten neben einem Block (MacBook) oder unten am Rand (Handy).
 import { html, useEffect, useLayoutEffect, useRef, useState } from "../preact.js";
 import { aendereEntwurf, hake, loescheEntwurf, schliesseEntwurf, verwirfEntwurf } from "../aktionen.js";
+import { starteBlock } from "../aktionen-planen.js";
 import { jetzt } from "../uhr.js";
 import { zustand } from "../store.js";
 import { datumKey, formatLang, formatUhr, minAusUhr, wochentag } from "../logik/datum.js";
 import { naechsterPlatz } from "../logik/kalender.js";
 import { BEREICH_NAMEN, aktiveZiele } from "../logik/lage.js";
+import { startbar } from "../logik/planen.js";
 import { Chip } from "../teile/teile.js";
 
 const KURZTAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 
-export function Bearbeiten({ e, daten, schmal }) {
+export function Bearbeiten({ e, daten, schmal, heute, jetztMin }) {
   const kasten = useRef();
   const [ort, setOrt] = useState(null);
   const [texte, setTexte] = useState({});
   const termin = e.art === "termin";
-  const zielName = (z) => (aktiveZiele(daten.ziele).filter((x) => x.bereich === z.bereich).length > 1 ? z.einheit : BEREICH_NAMEN[z.bereich]);
+  const zielName = (z) => (aktiveZiele(daten.ziele).filter((x) => x.bereich === z.bereich).length > 1 ? z.einheit || z.titel : BEREICH_NAMEN[z.bereich]);
+  // Ein offener Block von heute, der gerade läuft oder noch kommt, lässt sich von hier aus starten: Fokus für seine Zeit.
+  const block = { id: e.id, quelleId: e.quelleId, art: e.art, titel: e.titel.trim() || "Fokus", datum: e.datum, von: e.von, dauer: e.dauer, fertig: e.fertig, ganztags: e.ganztags };
+  const start = !e.neu && !daten.timer?.laeuft && startbar(block, heute, jetztMin);
 
   useLayoutEffect(() => {
     if (schmal) return;
@@ -33,7 +38,7 @@ export function Bearbeiten({ e, daten, schmal }) {
 
   if (e.fremd) return html`<div class=${`bearbeiten ${schmal ? "unten" : ""}`} ref=${kasten} style=${ort && !schmal ? { left: `${ort.left}px`, top: `${ort.top}px` } : {}}>
     <p class="titelfeld">${e.titel}</p><p class="meta">${formatLang(e.datum)}${e.ganztags ? "" : `, ${formatUhr(e.von)} bis ${formatUhr(e.von + e.dauer)}`}. Aus Google Kalender.</p>
-    <div class="fuss"><button type="button" class="kontur" onClick=${verwirfEntwurf}>Schließen</button></div></div>`;
+    <div class="fuss">${start && html`<button type="button" class="kontur" onClick=${() => { verwirfEntwurf(); starteBlock(block); }}>Fokus starten</button>`}<button type="button" class="kontur" onClick=${verwirfEntwurf}>Schließen</button></div></div>`;
 
   // Halb getippte Zeiten bleiben im Feld stehen und gelten erst, wenn sie stimmen.
   const zeitfeld = (name, wert, gilt, wort) => html`<input class="feld" type="time" aria-label=${wort} value=${texte[name] ?? formatUhr(wert)}
@@ -60,7 +65,7 @@ export function Bearbeiten({ e, daten, schmal }) {
         ${zeitfeld("von", e.von, (m) => aendereEntwurf({ von: Math.min(m, 1435 - e.dauer) }), "Von")}<span>bis</span>
         ${zeitfeld("bis", e.von + e.dauer, (m) => m >= e.von + 5 && aendereEntwurf({ dauer: m - e.von }), "Bis")}
       </div>`}
-    ${e.neu && html`<div class="chips">
+    ${e.neu && e.von != null && html`<div class="chips">
       <${Chip} an=${!termin} tu=${() => aendereEntwurf({ art: "aufgabe", wochentage: null })}>Aufgabe<//>
       <${Chip} an=${termin} tu=${() => aendereEntwurf({ art: "termin", zielId: null })}>Fester Termin<//></div>`}
     ${!termin && html`<div class="chips">
@@ -78,6 +83,7 @@ export function Bearbeiten({ e, daten, schmal }) {
       ${!e.neu && termin && jede && html`<button type="button" class="leise" onClick=${() => loescheEntwurf(true)}>Fällt aus</button>`}
       ${!e.neu && !termin && html`<button type="button" class="leise" onClick=${() => { const id = e.quelleId; schliesseEntwurf(); hake(id); }}>${e.fertig ? "Wieder offen" : "Erledigt"}</button>`}
       ${!termin && e.von != null && !e.fertig && html`<button type="button" class="leise" onClick=${() => aendereEntwurf({ von: null })}>Ohne Zeit</button>`}
+      ${start && html`<button type="button" class="kontur" onClick=${() => { schliesseEntwurf(); starteBlock(block); }}>Fokus starten</button>`}
       <button class="kontur" type="submit">Fertig</button>
     </div>
   </form>`;

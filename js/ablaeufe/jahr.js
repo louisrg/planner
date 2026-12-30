@@ -1,10 +1,10 @@
 // Die Jahresplanung: eine Liste aus Teilen, jeder Teil ein kurzer Ablauf. Dazu "Ziel vertiefen", das es auch einzeln gibt.
 import { html } from "../preact.js";
 import { merke, merkeTiefe, schliesse, schliesseTeilAb, zeige } from "../aktionen-mehr.js";
-import { setzeUi } from "../store.js";
 import { JAHR, LEBEN, TIEFE } from "../logik/fragen.js";
 import { HOECHSTENS } from "../logik/gewohnheit.js";
 import { aktiveZiele } from "../logik/lage.js";
+import { nurTraeger } from "../logik/planen.js";
 import { quartalAm } from "../logik/rueckblick.js";
 import { Chip, Symbol, Textfeld, formatZahl } from "../teile/teile.js";
 import { Gefuehrt } from "./gefuehrt.js";
@@ -12,7 +12,8 @@ import { Gefuehrt } from "./gefuehrt.js";
 // Die Teile je Ziel stehen in der Mitte, nach dem Blick auf das Ganze.
 export const alleTeile = (daten) => [
   ...["rueck", "bild", "stand"].map((id) => ({ id, titel: JAHR[id].titel })),
-  ...aktiveZiele(daten.ziele).map((z) => ({ id: `ziel_${z.id}`, titel: z.titel, zielId: z.id })),
+  // Nur echte Jahresziele: Ein Ziel, das bloß Quartalsziele trägt, hat nichts zu vertiefen.
+  ...aktiveZiele(daten.ziele).filter((z) => !nurTraeger(z)).map((z) => ({ id: `ziel_${z.id}`, titel: z.titel, zielId: z.id })),
   ...["nein", "alltag", "anfang"].map((id) => ({ id, titel: JAHR[id].titel })),
 ];
 const istFertig = (t, daten) => Boolean(t.zielId ? daten.ziele[t.zielId].tiefe?.fertig : daten.rueckblicke["2027"]?.teile?.[t.id]);
@@ -93,7 +94,7 @@ export function TiefeAblauf({ id, zurueck, schritt, daten, heute }) {
     satz: z.warum ?? "", wenn: z.wenn ?? "", dann: z.dann ?? "", klein: z.klein ?? "" };
   // Angefangen, aber nicht fertig: bei der ersten leeren Frage weiter.
   const offen = z.tiefe && !t.fertig ? schritte().findIndex((s) => s.key in antworten && !antworten[s.key]) : 0;
-  const zu = () => (zurueck ? zeige({ art: zurueck }) : (schliesse(), setzeUi({ ziel: id })));
+  const zu = () => (zurueck ? zeige({ art: zurueck }) : schliesse());
   return html`<${Gefuehrt} kopf=${z.titel} schritte=${schritte} start=${schritt ?? (offen < 0 ? 8 : offen)} antworten=${antworten}
     merke=${(a) => merkeTiefe(id, a, q.nr)} fertig=${(a) => { const ok = merkeTiefe(id, a, q.nr, true); if (ok) zu(); return ok; }} zu=${zu} />`;
 }

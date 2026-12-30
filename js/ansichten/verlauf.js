@@ -1,79 +1,71 @@
-// Das Jahr in Wochen. Eine Auswahl, ein Diagramm, darunter die Zahlen der angetippten Woche.
-import { html, useRef, useState } from "../preact.js";
+// Der Verlauf: je Zahl eine große Angabe für diese Woche und breite Säulen für die letzten Wochen, mit der Zahl darüber.
+import { html, useState } from "../preact.js";
 import { zahlenDerWoche } from "../aktionen-mehr.js";
-import { formatDauer, formatSpanne, tageDerWoche, wochenKey, wochenNummer } from "../logik/datum.js";
-import { geschafft, streak, wochenStand } from "../logik/gewohnheit.js";
+import { formatDauer, formatStunden, nachbarWoche, tageDerWoche, wochenKey, wochenNummer } from "../logik/datum.js";
 import { aktiveZiele, jahresStand, leiste } from "../logik/lage.js";
 import { verfuegbar } from "../logik/rechnen.js";
-import { Chip, Monatsachse, tageWort } from "../teile/teile.js";
-import { wochenZeilen } from "../ablaeufe/woche.js";
+import { Chip } from "../teile/teile.js";
 import { Zahlen } from "../ablaeufe/gefuehrt.js";
 
-// Balken je Woche. Alle Reihen eines Diagramms haben dieselbe Skala.
-function Balkenreihe({ name, wochen, wert, soll, hoechstens, gewaehlt, laufend }) {
+// werte: [{ woche, wert, soll, text }]. Die letzte Säule ist die laufende Woche und als einzige gelb. Der Strich ist das Soll.
+function Saeulen({ werte, name }) {
+  const hoechstens = Math.max(1, ...werte.flatMap((s) => [s.wert, s.soll ?? 0]));
   const h = (m) => `${Math.min(100, (m / hoechstens) * 100)}%`;
-  return html`<div class="reihe-balken" aria-label=${name}>${wochen.map((w) => { const m = wert(w.woche) ?? 0; const s = soll?.(w.woche);
-    return html`<span key=${w.woche} class=${`${w.woche === gewaehlt ? "gewaehlt" : ""} ${w.woche === laufend ? "laufend" : ""}`}><i style=${{ height: m > 0 ? `max(3px, ${h(m)})` : 0 }} />${s > 0 && html`<u style=${{ bottom: h(s) }} />`}</span>`; })}</div>`;
+  return html`<div class="saeulen" role="img" aria-label=${`${name}: ${werte.map((s) => `Woche ${wochenNummer(s.woche)} ${s.text || "nichts"}`).join(", ")}`}>${werte.map((s, i) => html`<div key=${s.woche} class=${i === werte.length - 1 ? "laufend" : ""}>
+    <small>${s.text}</small><span><i style=${{ height: s.wert > 0 ? `max(4px, ${h(s.wert)})` : 0 }} />${s.soll > 0 && html`<u style=${{ bottom: h(s.soll) }} />`}</span><small>${wochenNummer(s.woche)}</small></div>`)}</div>`;
 }
 
+const Kopf = ({ titel, zahl, dazu }) => html`<p class="wort">${titel}</p><p class="kennzahl"><b>${zahl}</b> <span>${dazu}</span></p>`;
+
 export function Verlauf({ daten, schmal, heute }) {
-  const [was, setWas] = useState("fokus");
+  const [was, setWas] = useState("alle");
   const laufend = wochenKey(heute);
-  const [gewaehlt, setGewaehlt] = useState(laufend);
-  const feld = useRef();
-  const wochen = leiste(daten.profil.eingerichtetAm, heute);
+  const vorige = nachbarWoche(laufend, -1);
+  const wochen = Array.from({ length: schmal ? 8 : 12 }, (_, i) => nachbarWoche(laufend, i - (schmal ? 7 : 11)));
   const b = (w) => (w <= laufend ? zahlenDerWoche(w, daten) : null);
   const ziele = aktiveZiele(daten.ziele);
-  const gewohnheiten = Object.values(daten.gewohnheiten);
   const ziel = ziele.find((z) => z.id === was);
+  const fokus = (w) => (ziel ? b(w)?.zielMin?.[ziel.id] : b(w)?.fokusMin) ?? 0;
+  const soll = (w) => (ziel ? null : b(w)?.sollMin ?? null);
+  const handy = (w) => b(w)?.handyMinSchnitt ?? null;
+  const limit = daten.profil.handy?.zielMin ?? null;
+  const mitHandy = wochen.some((w) => handy(w) != null);
+  const dieseWoche = b(laufend);
 
-  const proTag = was === "handy";
-  const fokus = (w) => (ziel ? b(w)?.zielMin?.[ziel.id] : b(w)?.fokusMin) / (proTag ? 7 : 1) || 0;
-  const handy = (w) => b(w)?.handyMinSchnitt;
-  // Für kommende Wochen steht schon da, was er sich vorgenommen hat.
+  // Das ganze Jahr. Für kommende Wochen zählt, was er sich vorgenommen hat.
+  const alle = leiste(daten.profil.eingerichtetAm, heute).map((x) => x.woche);
+  const summe = (wert) => alle.reduce((s, w) => s + (wert(w) ?? 0), 0);
   const geplant = (w) => (w > laufend ? tageDerWoche(w).reduce((s, d) => s + verfuegbar(d, daten.profil, daten.wochen[w]), 0) : b(w)?.sollMin ?? 0);
-  const soll = was === "fokus" ? geplant : null;
-  const hoechstens = Math.max(60, ...wochen.flatMap(({ woche: w }) => [fokus(w), soll?.(w) ?? 0, proTag ? handy(w) ?? 0 : 0]));
+  const handyWochen = alle.map(handy).filter((m) => m != null);
+  const jahr = [["Fokus", Math.round(summe((w) => b(w)?.fokusMin) / 60), `von ${Math.round(summe(geplant) / 60)} Stunden`], ["Aufgaben erledigt", summe((w) => b(w)?.erledigt)], ["Tage, an denen du dran warst", summe((w) => b(w)?.aktiveTage)],
+    handyWochen.length > 0 && ["Handy am Tag", formatDauer(handyWochen.reduce((s, m) => s + m, 0) / handyWochen.length)]];
 
-  const waehle = (e) => {
-    if (e.type === "pointermove" && !e.buttons && e.pointerType !== "mouse") return;
-    const r = feld.current.getBoundingClientRect();
-    const i = Math.floor(((e.clientX - r.left) / r.width) * wochen.length);
-    const w = wochen[Math.max(0, Math.min(wochen.length - 1, i))].woche;
-    setGewaehlt(w > laufend ? laufend : w);
-  };
-  const taste = (e) => {
-    const n = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-    if (!n) return;
-    e.preventDefault();
-    const w = wochen[wochen.findIndex((x) => x.woche === gewaehlt) + n]?.woche;
-    if (w && w <= laufend) setGewaehlt(w);
-  };
-  const mitte = b(gewaehlt);
-  const summe = (wert) => wochen.reduce((s, { woche: w }) => s + (wert(w) ?? 0), 0);
-  const stunden = (m) => Math.round(m / 60);
-  const handyWochen = wochen.map(({ woche: w }) => handy(w)).filter((m) => m != null);
-  const jahr = () => [["Fokus", stunden(summe((w) => b(w)?.fokusMin)), `von ${stunden(summe(geplant))} Stunden`], ["Aufgaben erledigt", summe((w) => b(w)?.erledigt)], ["Tage, an denen du dran warst", summe((w) => b(w)?.aktiveTage)],
-    handyWochen.length > 0 && ["Handy am Tag", formatDauer(handyWochen.reduce((s, m) => s + m, 0) / handyWochen.length)],
-    ...gewohnheiten.map((g) => [g.titel, summe((w) => (w <= laufend ? wochenStand(g, w).fertig : 0)), `von ${summe((w) => (w <= laufend ? wochenStand(g, w).von : 0))}`])];
-  const zeile = proTag ? `${formatDauer(fokus(gewaehlt))} Fokus und ${mitte?.handyMinSchnitt == null ? "keine Angabe zum" : formatDauer(mitte.handyMinSchnitt)} Handy am Tag`
-    : ziel ? `${formatDauer(fokus(gewaehlt))} für „${ziel.titel}“` : null;
-  const anders = daten.rueckblicke[gewaehlt]?.antworten?.anders;
-  const achse = html`<${Monatsachse} wochen=${wochen.map((w) => w.woche)} />`;
+  // Am MacBook steht das Jahr links unter dem Fokus, am Handy als Letztes.
+  const ganzesJahr = html`<div class="kasten"><p class="wort">Ganzes Jahr, bis 31. Dezember</p><${Zahlen} zeilen=${jahr} /></div>`;
 
   return html`<section class="verlauf" aria-label="Verlauf">
     <h1 class="titel">${jahresStand(heute) === "Vorlauf" ? "Das Jahr beginnt am 4. Januar" : jahresStand(heute)}</h1>
-    <div class="chips">${[["fokus", "Fokus"], ...ziele.map((z) => [z.id, z.titel]), ["handy", "Handyzeit"], ...(gewohnheiten.length ? [["gewohnheiten", "Gewohnheiten"]] : [])].map(([k, w]) => html`<${Chip} key=${k} an=${was === k} tu=${() => setWas(k)}>${w}<//>`)}</div>
-    ${was === "gewohnheiten" ? gewohnheiten.map((g) => { const s = streak(g, heute); return html`<div key=${g.id} class="jahresgitter"><p><b>${g.titel}</b> <span>${tageWort(s.laenge)} am Stück, längster Streak ${tageWort(s.laengster)}</span></p>
-      <div class="kaestel" role="img" aria-label=${`${g.titel}: an ${tageWort(Object.keys(g.haken).length)} geschafft`} style=${{ gridTemplateColumns: `repeat(${wochen.length}, 1fr)` }}>${wochen.map((w) => html`<div key=${w.woche}>${tageDerWoche(w.woche).map((d) => html`<i key=${d} title=${d.split("-").reverse().join(".")} class=${geschafft(g, d) ? "an" : s.eisTage.includes(d) ? "eis" : d === heute ? "ist-heute" : ""} />`)}</div>`)}</div>${achse}</div>`; })
-      : html`<div class="diagramm" ref=${feld} tabindex="0" role="slider" aria-label="Woche" aria-valuemin="1" aria-valuemax=${wochen.length} aria-valuenow=${wochen.findIndex((w) => w.woche === gewaehlt) + 1} aria-valuetext=${`Woche ${wochenNummer(gewaehlt)}, ${formatDauer(mitte?.fokusMin ?? 0)} Fokus`} onPointerDown=${waehle} onPointerMove=${waehle} onKeyDown=${taste}>
-        <p class="wort">${proTag ? "Fokus am Tag" : ziel ? "Stunden in der Woche" : "Stunden in der Woche, der Strich ist dein Soll"}</p>
-        <${Balkenreihe} name="Fokus" wochen=${wochen} wert=${fokus} soll=${soll} hoechstens=${hoechstens} gewaehlt=${gewaehlt} laufend=${laufend} />
-        ${proTag && html`<p class="wort">Handy am Tag</p><${Balkenreihe} name="Handy" wochen=${wochen} wert=${handy} hoechstens=${hoechstens} gewaehlt=${gewaehlt} laufend=${laufend} />`}
-        ${achse}</div>
-      <div class="unterm"><div class="gewaehlte" aria-live="polite"><p><b>Woche ${wochenNummer(gewaehlt)}</b> ${formatSpanne(gewaehlt)}</p>
-        ${zeile ? html`<p class="unter">${zeile}.</p>` : html`<${Zahlen} zeilen=${wochenZeilen(mitte, daten.gewohnheiten, gewaehlt)} />`}
-        ${anders && html`<p class="zitat">${anders}</p>`}</div>
-        ${!schmal && html`<div class="gewaehlte"><p><b>Ganzes Jahr</b> bis 31. Dezember</p><${Zahlen} zeilen=${jahr()} /></div>`}</div>`}
+    <div class="zweispaltig"><div>
+      <div class="kasten">
+        <${Kopf} titel="Fokus" zahl=${formatDauer(fokus(laufend))} dazu=${soll(laufend) != null ? `von ${formatDauer(soll(laufend))} diese Woche` : "diese Woche"} />
+        <div class="chips"><${Chip} an=${!ziel} tu=${() => setWas("alle")}>Alles<//>${ziele.map((z) => html`<${Chip} key=${z.id} an=${was === z.id} tu=${() => setWas(z.id)}>${z.titel}<//>`)}</div>
+        <${Saeulen} name="Fokus" werte=${wochen.map((w) => ({ woche: w, wert: fokus(w), soll: soll(w), text: fokus(w) > 0 ? formatStunden(fokus(w)) : "" }))} />
+        <p class="meta">Letzte Woche ${formatDauer(fokus(vorige))}${ziel ? "." : ". Der Strich ist dein Soll."}</p>
+      </div>
+      ${!schmal && ganzesJahr}
+    </div><div>
+      <div class="kasten">
+        <${Kopf} titel="Handy am Tag" zahl=${handy(laufend) != null ? formatDauer(handy(laufend)) : "–"} dazu="im Schnitt diese Woche" />
+        ${mitHandy ? html`<${Saeulen} name="Handy am Tag" werte=${wochen.map((w) => ({ woche: w, wert: handy(w) ?? 0, soll: limit, text: handy(w) != null ? formatStunden(handy(w)) : "" }))} />
+          <p class="meta">${handy(vorige) != null ? `Letzte Woche ${formatDauer(handy(vorige))} am Tag. ` : ""}${limit ? "Der Strich ist dein Limit." : ""}</p>`
+          : html`<p class="meta">Noch keine Angabe. Das iPhone zählt mit, wenn dort „Mitzählen“ an ist.</p>`}
+      </div>
+      <div class="kasten">
+        <${Kopf} titel="Aufgaben" zahl=${dieseWoche?.erledigt ?? 0} dazu=${`von ${dieseWoche?.geplant ?? 0} diese Woche erledigt`} />
+        <${Saeulen} name="Aufgaben" werte=${wochen.map((w) => { const x = b(w); return { woche: w, wert: x?.erledigt ?? 0, soll: x?.geplant ?? 0, text: x?.geplant > 0 ? `${x.erledigt}/${x.geplant}` : "" }; })} />
+        <p class="meta">Der Strich ist, was geplant war.</p>
+      </div>
+      ${schmal && ganzesJahr}
+    </div></div>
   </section>`;
 }

@@ -1,7 +1,7 @@
 // Aktionen für Gewohnheiten, Rückblicke, Jahresplanung, Abend und Neustart.
 // Auch hier gilt: eine Handlung, ein Stapel, und ein Dokument kommt darin nur einmal neu vor.
 import { ZU, setzeUi, speicher, zeigeAnsicht, zustand } from "./store.js";
-import { aendereEntwurf, aendern, alsErledigt, heute, hinaus, inTag, inWoche, jetztMin, oeffne, oeffneNeu, setzen, speichere, stempel } from "./aktionen.js";
+import { aendereEntwurf, aendern, alsErledigt, heute, hinaus, inTag, inWoche, jetztMin, loeschen, oeffne, oeffneNeu, setzen, speichere, stempel, zeigeZurueck } from "./aktionen.js";
 import { nachbarWoche, plusTage, tageDerWoche, wochenKey, wochentag } from "./logik/datum.js";
 import { aufgabenDesTages, gibPlaetze, naechsterPlatz } from "./logik/kalender.js";
 import { bilanz } from "./logik/rechnen.js";
@@ -12,7 +12,7 @@ import { zahlAusText } from "./logik/zahl.js";
 export const zeige = (ablauf) => setzeUi({ ...ZU, entwurf: null, ablauf });
 export const schliesse = () => setzeUi(ZU);
 
-const neueAufgabe = (felder) => ({
+export const neueAufgabe = (felder) => ({
   titel: "", handgriff: "", zielId: null, wichtig: false, datum: null, von: null, dauerMin: 50, woche: wochenKey(felder.datum ?? heute()),
   reihenfolge: 1000, fokusMin: 0, bis: null, wochenzielId: null, status: "offen", erledigtAm: null, gekuerzt: false, erstellt: stempel(), ...felder,
 });
@@ -56,8 +56,10 @@ export const ueberspringe = (id, art) => speichere([abschluss(id, art, zustand.r
 // ---------- Wochenrückblick ----------
 
 export const artDerWoche = (a) => (a.artWoche && a.artWoche !== "normal" ? a.artWoche : null);
+// Offen geblieben ist nur, was schon vorbei ist. Was heute noch kommt oder an einem späteren Tag steht, bleibt, wo es ist.
 export const offeneDerWoche = (woche) => Object.values(zustand.aufgaben)
-  .filter((a) => a.status === "offen" && a.datum && a.woche === woche).sort((x, y) => (x.datum + x.id < y.datum + y.id ? -1 : 1));
+  .filter((a) => a.status === "offen" && a.datum && a.woche === woche && (a.datum < heute() || (a.datum === heute() && (a.von ?? 0) + a.dauerMin <= jetztMin())))
+  .sort((x, y) => (x.datum + x.id < y.datum + y.id ? -1 : 1));
 
 const staende = (a) => aktiveZiele(zustand.ziele).filter((z) => z.zaehlweise !== "aufgaben")
   .map((z) => [z, zahlAusText(a.staende?.[z.id] ?? "")]).filter(([z, wert]) => wert != null && wert !== z.aktuell)
@@ -69,8 +71,10 @@ export function schliesseWocheAb(woche, a) {
   const offene = offeneDerWoche(woche);
   const mit = offene.filter((x) => a.offen?.[x.id] !== "weg");
   // Je Ziel mehrere To-dos für die neue Woche. Eine Zeit bekommen sie erst am Vorabend.
-  const todos = aktiveZiele(zustand.ziele).flatMap((z) => (a.plan?.[z.id]?.todos ?? []).map((t) => (t ?? "").trim()).filter(Boolean)
-    .map((titel) => ({ id: speicher.neueId(), felder: { titel, zielId: z.id } })));
+  const todos = [...aktiveZiele(zustand.ziele).flatMap((z) => (a.plan?.[z.id]?.todos ?? []).map((t) => (t ?? "").trim()).filter(Boolean)
+    .map((titel) => ({ id: speicher.neueId(), felder: { titel, zielId: z.id } }))),
+  // Seit 30.12.2026 eine einzige Liste, ohne Ziel.
+  ...(a.todos ?? []).map((t) => (t ?? "").trim()).filter(Boolean).map((titel) => ({ id: speicher.neueId(), felder: { titel } }))];
   const tage = tageDerWoche(neu).filter((d) => d >= heute());
   const ok = speichere([
     ...staende(a).map(({ id, felder }) => aendern(`ziele/${id}`, felder)),
@@ -78,7 +82,8 @@ export function schliesseWocheAb(woche, a) {
     // Was mitkommt, wartet in der neuen Woche ohne Zeit.
     ...offene.map((x) => aendern(`aufgaben/${x.id}`, mit.includes(x) ? { datum: null, von: null, woche: neu } : { status: "gestrichen" })),
     ...todos.map((t) => setzen(`aufgaben/${t.id}`, neueAufgabe({ ...t.felder, woche: neu }))),
-    inWoche(neu, { ferien, klausur }),
+    // Nur wenn der Rückblick danach gefragt hat. Sonst bleibt die Woche, wie sie im Kalender markiert ist.
+    ...(a.artWoche ? [inWoche(neu, { ferien, klausur })] : []),
     abschluss(woche, "woche", a),
   ], { aktiv: true });
   if (!ok) return ok;
@@ -250,6 +255,7 @@ export function macheLeicht() {
   const offene = aufgabenDesTages(h, zustand.aufgaben).filter((a) => a.status === "offen");
   const daten = { ...zustand, aufgaben: Object.fromEntries(Object.entries(zustand.aufgaben).filter(([id]) => !offene.some((a) => a.id === id))) };
   const plaetze = gibPlaetze(kleine.map((k) => ({ id: k.id, dauer: min })), { ...lage(daten), tage: [h], ueberziehen: true });
+  const zuerstVorher = zustand.tage[h]?.zuerst ?? null;
   // Ist der Arbeitstag schon vorbei, stehen sie trotzdem ab jetzt da.
   const schritt = Math.ceil(min / 15) * 15;
   const wann = (i) => (plaetze[i].datum ? { datum: h, von: plaetze[i].von } : { datum: h, von: Math.min(1435 - min, Math.ceil(jetztMin() / 15) * 15 + i * schritt) });
@@ -258,7 +264,15 @@ export function macheLeicht() {
     ...kleine.map((k, i) => setzen(`aufgaben/${k.id}`, neueAufgabe({ ...k.felder, ...wann(i), woche: wochenKey(h) }))),
     inTag(h, { leicht: true, zuerst: kleine[0].id }),
   ], { aktiv: true });
-  if (ok) setzeUi({ keinBock: null });
+  if (ok) {
+    setzeUi({ keinBock: null });
+    // Zurück: Das Geplante bekommt seine Zeit wieder, die kleinen Aufgaben verschwinden.
+    zeigeZurueck({ text: "Leichtester Tag. Das Geplante wartet ohne Zeit.", schritte: [
+      ...offene.map((x) => aendern(`aufgaben/${x.id}`, { datum: x.datum, von: x.von })),
+      ...kleine.map((k) => loeschen(`aufgaben/${k.id}`)),
+      aendern(`tage/${h}`, { leicht: false, zuerst: zuerstVorher }),
+    ] });
+  }
   return ok;
 }
 

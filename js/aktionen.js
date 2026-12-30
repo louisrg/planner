@@ -167,24 +167,27 @@ export function verschiebe(block, { datum, von, dauer }) {
   return speichere([aendern(`termine/${block.quelleId}`, { von, dauerMin: dauer, ...(t.datum ? { datum } : {}) })]);
 }
 
+const ohneId = ({ id: _, ...daten }) => daten;
+
 export function loescheEntwurf(nurHeute = false) {
   const e = zustand.ui.entwurf;
   setzeUi({ entwurf: null });
   if (!e || e.neu || e.fremd) return;
-  if (e.art === "aufgabe") speichere([loeschen(`aufgaben/${e.quelleId}`)]);
-  else if (nurHeute) speichere([aendern(`termine/${e.quelleId}`, { ausser: [...(zustand.termine[e.quelleId].ausser ?? []), e.datum] })]);
-  else speichere([loeschen(`termine/${e.quelleId}`)]);
+  // Was gelöscht wird, lässt sich kurz zurückholen.
+  const pfad = `${e.art === "aufgabe" ? "aufgaben" : "termine"}/${e.quelleId}`;
+  const alt = (e.art === "aufgabe" ? zustand.aufgaben : zustand.termine)[e.quelleId];
+  if (!alt) return;
+  if (e.art !== "aufgabe" && nurHeute) {
+    if (speichere([aendern(pfad, { ausser: [...(alt.ausser ?? []), e.datum] })])) zeigeZurueck({ text: "Fällt an diesem Tag aus.", schritte: [aendern(pfad, { ausser: alt.ausser ?? [] })] });
+  } else if (speichere([loeschen(pfad)])) zeigeZurueck({ text: `„${alt.titel}“ gelöscht.`, schritte: [setzen(pfad, ohneId(alt))] });
 }
 
 // ---------- Erledigen ----------
 
-const sitzungOhneTimer = (a) => ({ aufgabeId: a.id, zielId: a.zielId ?? null, beginn: stempel(), min: a.dauerMin, faktor: 1, ohneTimer: true });
 
-// Erledigt ohne Timer: die Felder der Aufgabe und, wenn noch nichts gezählt ist, die Sitzung dazu.
-export const alsErledigt = (a) => ({
-  felder: { status: "erledigt", erledigtAm: stempel(), ...(a.fokusMin ? {} : { fokusMin: a.dauerMin }) },
-  sitzungen: a.fokusMin ? [] : [sitzungOhneTimer(a)],
-});
+// Erledigt ohne Timer: Das zählt als erledigt, nicht als Fokuszeit. Fokus ist nur, was der Timer gemessen hat.
+// (Bis 30.12.2026 schrieb Abhaken die geplante Dauer als Sitzung „ohneTimer" gut. Solche alten Sitzungen bleiben stehen.)
+export const alsErledigt = () => ({ felder: { status: "erledigt", erledigtAm: stempel() }, sitzungen: [] });
 
 export function hake(id) {
   const a = zustand.aufgaben[id];
@@ -203,7 +206,8 @@ export function hake(id) {
   }
   const { felder, sitzungen } = alsErledigt(a);
   const schritte = sitzungen.length ? [inTag(h, { sitzungen: [...(zustand.tage[h]?.sitzungen ?? []), ...sitzungen] })] : [];
-  if (a.datum == null) Object.assign(felder, { datum: h, woche: wochenKey(h), von: Math.max(0, Math.floor((jetztMin() - a.dauerMin) / 15) * 15) });
+  // Ein To-do ohne Zeit bleibt ohne Zeit. Es zählt für die Woche, in der es erledigt wurde.
+  if (a.datum == null && a.woche !== wochenKey(h)) felder.woche = wochenKey(h);
   speichere([...schritte, aendern(`aufgaben/${id}`, felder)], { aktiv: true });
 }
 
@@ -228,8 +232,13 @@ export function ordne() {
     ...alte.map((a) => aendern(`aufgaben/${a.id}`, { datum: a.datum, von: a.von, woche: a.woche })),
     ...Object.entries(wochenVorher).filter(([w]) => zustand.wochen[w]).map(([w, h]) => aendern(`wochen/${w}`, { hinausgeschoben: h })),
   ] };
+  zeigeZurueck(zurueck);
+}
+
+// „Rückgängig" steht nur kurz da. zurueck: { text, schritte }
+export function zeigeZurueck(zurueck) {
   setzeUi({ zurueck });
-  setTimeout(() => { if (zustand.ui.zurueck === zurueck) setzeUi({ zurueck: null }); }, 10000);
+  setTimeout(() => { if (zustand.ui.zurueck === zurueck) setzeUi({ zurueck: null }); }, 5000);
 }
 
 export function macheRueckgaengig() {
@@ -243,7 +252,7 @@ export function macheRueckgaengig() {
 const BLOCK_MIN = 50;
 let ton = null;
 
-function planeTon(sekunden) {
+export function planeTon(sekunden) {
   try {
     ton ??= new AudioContext();
     ton.resume();
@@ -260,7 +269,7 @@ function planeTon(sekunden) {
     ton.geplant = o;
   } catch { /* ohne Ton geht es auch */ }
 }
-function sageTonAb() {
+export function sageTonAb() {
   try { ton?.geplant?.stop(); } catch { /* schon vorbei */ }
   if (ton) ton.geplant = null;
 }
@@ -306,6 +315,8 @@ export function schliesseTimer({ faktor, danach }) {
   if (a) {
     const felder = min >= 1 ? { fokusMin: Math.round(a.fokusMin + min * faktor) } : {};
     if (danach === "erledigt") Object.assign(felder, { status: "erledigt", erledigtAm: stempel() });
+    // Wie beim Abhaken: Ein To-do ohne Zeit zählt für die Woche, in der es erledigt wurde.
+    if (danach === "erledigt" && a.datum == null && a.woche !== wochenKey(heute())) felder.woche = wochenKey(heute());
     if (Object.keys(felder).length) schritte.push(aendern(`aufgaben/${a.id}`, felder));
   }
   if (speichere(schritte, { aktiv: true }) && danach === "weiter" && a) starteTimer(a.id);

@@ -1,13 +1,15 @@
-// Der Quartalsrückblick: 13 Wochen ansehen, jedes Ziel prüfen, das nächste Quartal festlegen.
+// Der Quartalsrückblick: drei Monate ansehen, abhaken, was erreicht ist, zurückschauen, die Ziele für das nächste Quartal schreiben.
+// Ohne Zahlen je Jahresziel.
 import { html } from "../preact.js";
-import { merke, schliesse, schliesseQuartalAb, zahlenDerWoche } from "../aktionen-mehr.js";
+import { merke, schliesse, zahlenDerWoche } from "../aktionen-mehr.js";
+import { schliesseQuartal } from "../aktionen-planen.js";
+import { useStore } from "../store.js";
 import { formatDauer, wochenNummer } from "../logik/datum.js";
 import { QUARTAL } from "../logik/fragen.js";
 import { aktiveZiele } from "../logik/lage.js";
-import { QUARTALE, etappeVon, wochenImQuartal } from "../logik/rueckblick.js";
-import { ist } from "../logik/rechnen.js";
-import { Chip, formatZahl } from "../teile/teile.js";
-import { Gefuehrt, Zahlen, standSchritt } from "./gefuehrt.js";
+import { QUARTALE, wochenImQuartal } from "../logik/rueckblick.js";
+import { Quartalsliste } from "../ansichten/ziele.js";
+import { Gefuehrt, Zahlen } from "./gefuehrt.js";
 
 export function quartalsZahlen(q, daten) {
   const bilanzen = wochenImQuartal(q).map((w) => zahlenDerWoche(w, daten)).filter(Boolean);
@@ -22,47 +24,32 @@ export function quartalsZahlen(q, daten) {
   ];
 }
 
-// Zahl bis zum Quartalsende und höchstens drei Ziele zum Abhaken.
-export const Quartalsziel = ({ ziel, q, wert, tu }) => html`<div>
-  ${q.nr < 4 && html`<label class="zahlzeile"><span>Bis ${q.kurz}</span><input class="feld" inputmode="decimal" value=${wert.etappe ?? formatZahl(etappeVon(ziel, q.nr))} onInput=${(e) => tu({ etappe: e.target.value })} /><span>${ziel.einheit}</span></label>`}
-  ${[0, 1, 2].map((i) => { const m = [0, 1, 2].map((j) => wert.meilensteine?.[j] ?? ""); return html`<input key=${i} class="feld zeile" maxlength="120" autocomplete="off" aria-label=${`Quartalsziel ${i + 1}`} placeholder=${["Ein Ziel für dieses Quartal", "Noch eins", "Noch eins"][i]} value=${m[i]}
-    onInput=${(e) => tu({ meilensteine: m.map((x, j) => (j === i ? e.target.value : x)) })} />`; })}</div>`;
-
-const WAS = [["bleibt", "Weiter"], ["ruht", "Ruhen lassen"]];
+// Die Liste liest den Stand selbst: Was hier abgehakt oder dazugeschrieben wird, ist sofort gespeichert.
+function Liste({ nr }) {
+  const daten = useStore((z) => z);
+  return html`<div class="quartalsteil"><${Quartalsliste} nr=${nr} daten=${daten} /></div>`;
+}
 
 export function QuartalAblauf({ id, daten }) {
   const q = QUARTALE.find((x) => x.id === id);
   const naechstes = QUARTALE[q.nr];
   const da = daten.rueckblicke[id];
-  const ziele = aktiveZiele(daten.ziele);
-  const wochen = Object.values(daten.wochen);
   const wochenAntworten = wochenImQuartal(q).map((w) => [w, daten.rueckblicke[w]?.antworten]).filter(([, a]) => a && (a.gut || a.bremse || a.anders));
-
-  const zielSchritt = (z) => ({
-    key: `ziel-${z.id}`, frage: z.titel,
-    zeigt: ({ a, setze }) => {
-      const mein = { was: "bleibt", ...a.ziele?.[z.id] };
-      const tu = (teil) => setze({ ziele: { ...a.ziele, [z.id]: { ...mein, ...teil } } });
-      const steine = z.quartale?.[q.nr]?.meilensteine ?? [];
-      return html`<p class="unter">Ziel bis ${q.kurz}: ${formatZahl(etappeVon(z, q.nr))} ${z.einheit}. Stand: ${a.staende?.[z.id] ?? formatZahl(ist(z, wochen))}.${steine.length ? ` Quartalsziele: ${steine.filter((m) => m.erledigt).length} von ${steine.length}.` : ""}</p>
-        ${steine.length > 0 && html`<ul class="antworten">${steine.map((m) => html`<li key=${m.text}><p class=${m.erledigt ? "durch" : ""}>${m.text}</p></li>`)}</ul>`}
-        ${naechstes && html`<div class="chips">${WAS.map(([k, wort]) => html`<${Chip} key=${k} an=${(mein.was === "ruht" ? "ruht" : "bleibt") === k} tu=${() => tu({ was: k })}>${wort}<//>`)}</div>`}`;
-    },
-  });
 
   const schritte = () => [
     { key: "zahlen", frage: "Deine letzten drei Monate", zeigt: () => html`<${Zahlen} zeilen=${quartalsZahlen(q, daten)} />` },
-    standSchritt(ziele, formatZahl),
+    { key: "geschafft", frage: "Was hast du geschafft?", hilfe: `Deine Ziele für Quartal ${q.nr}. Hak ab, was erreicht ist.`, zeigt: () => html`<${Liste} nr=${q.nr} />` },
     { key: "stolz", frage: QUARTAL.stolz },
     { key: "schwer", frage: QUARTAL.schwer },
-    wochenAntworten.length > 0 && { key: "muster", frage: QUARTAL.muster, vor: true },
-    ...ziele.map(zielSchritt),
+    wochenAntworten.length > 0 && { key: "muster", frage: QUARTAL.muster, zeigt: ({ a, setze }) => html`<ul class="antworten">${wochenAntworten.map(([w, x]) => html`<li key=${w}><b>KW ${wochenNummer(w)}</b>
+      ${x.gut && html`<p>Gut: ${x.gut}</p>`}${x.bremse && html`<p>Aufgehalten: ${x.bremse}${x.bremseText ? `, ${x.bremseText}` : ""}</p>`}${x.anders && html`<p>Anders machen: ${x.anders}</p>`}</li>`)}</ul>
+      <textarea class="feld lang" rows="3" maxlength="4000" aria-label=${QUARTAL.muster} value=${a.muster ?? ""} onInput=${(e) => setze({ muster: e.target.value })} />` },
     { key: "aufhoeren", frage: QUARTAL.aufhoeren },
     naechstes && { key: "fokus", frage: QUARTAL.fokus },
-  ].filter(Boolean).map((s) => (s.key !== "muster" ? s : { ...s, zeigt: ({ a, setze }) => html`<ul class="antworten">${wochenAntworten.map(([w, x]) => html`<li key=${w}><b>KW ${wochenNummer(w)}</b>
-    ${x.gut && html`<p>Gut: ${x.gut}</p>`}${x.bremse && html`<p>Aufgehalten: ${x.bremse}${x.bremseText ? `, ${x.bremseText}` : ""}</p>`}${x.anders && html`<p>Anders machen: ${x.anders}</p>`}</li>`)}</ul>
-    <textarea class="feld lang" rows="3" maxlength="4000" aria-label=${QUARTAL.muster} value=${a.muster ?? ""} onInput=${(e) => setze({ muster: e.target.value })} />` }));
+    naechstes && { key: "neu", frage: `Was willst du bis ${naechstes.kurz} erreichen?`, hilfe: `Deine Ziele für Quartal ${naechstes.nr}, in jedem Bereich so viele, wie du abhaken willst. Du kannst sie später bei den Zielen ändern.`,
+      zeigt: () => html`<${Liste} nr=${naechstes.nr} />` },
+  ].filter(Boolean);
 
   return html`<${Gefuehrt} kopf="Quartalsrückblick" schritte=${schritte} start=${da?.schritt ?? 0} antworten=${da?.antworten ?? {}}
-    merke=${(a, n) => merke(id, "quartal", a, n)} fertig=${(a) => schliesseQuartalAb(q, a)} zu=${schliesse} />`;
+    merke=${(a, n) => merke(id, "quartal", a, n)} fertig=${(a) => schliesseQuartal(q, a)} zu=${schliesse} />`;
 }

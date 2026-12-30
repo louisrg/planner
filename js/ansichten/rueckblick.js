@@ -3,12 +3,12 @@ import { html } from "../preact.js";
 import { schliesse, ueberspringe, zeige } from "../aktionen-mehr.js";
 import { formatSpanne, formatTag, plusTage, tageDerWoche, wochenKey, wochenNummer } from "../logik/datum.js";
 import { JAHR, LEBEN, QUARTAL, WOCHE } from "../logik/fragen.js";
-import { QUARTALE, planQuartal, planStand, quartalAm, quartalFaellig, wocheFaellig, wocheMachbar } from "../logik/rueckblick.js";
+import { QUARTALE, quartalAm, quartalFaellig, wocheFaellig, wocheMachbar } from "../logik/rueckblick.js";
 import { Teile, jahresplanStand } from "../ablaeufe/jahr.js";
 import { wochenZeilen } from "../ablaeufe/woche.js";
 import { quartalsZahlen } from "../ablaeufe/quartal.js";
 import { Zahlen } from "../ablaeufe/gefuehrt.js";
-import { aktiveZiele, leiste } from "../logik/lage.js";
+import { leiste } from "../logik/lage.js";
 import { Monatsachse } from "../teile/teile.js";
 
 const wochenName = (w) => `Woche ${wochenNummer(w)}`;
@@ -30,9 +30,6 @@ export function Rueckblick({ daten, schmal, heute }) {
   const faellig = quartal ? "quartal" : wocheFaellig(lage) ? "woche" : null;
   const plan = jahresplanStand(daten);
   const planOffen = plan.fertig < plan.von;
-  const planQ = planQuartal(heute, daten.rueckblicke);
-  const wege = planStand(aktiveZiele(daten.ziele), planQ.nr);
-  const wegeOffen = !quartal && wege.offen.length > 0;
   const angefangen = (id) => daten.rueckblicke[id] && !daten.rueckblicke[id].am;
   const naechsterSonntag = tageDerWoche(wochenKey(heute))[6];
   const naechstesQ = quartalAm(heute);
@@ -46,13 +43,12 @@ export function Rueckblick({ daten, schmal, heute }) {
     <h1 class="titel">Rückblick</h1>
     <div class="zweispaltig"><div>
     <ul class="dran">
-      <li><div><b>Woche</b><p>${machbar ? `${formatSpanne(machbar)}, etwa 10 Minuten` : `wieder ab ${formatTag(naechsterSonntag > heute ? plusTage(naechsterSonntag, -2) : plusTage(naechsterSonntag, 5))}`}</p></div>
+      <li><div><b>Woche</b><p>${machbar ? `Rückblick auf ${formatSpanne(machbar)}, dann die nächste Woche planen. Etwa 10 Minuten.` : `wieder ab ${formatTag(naechsterSonntag > heute ? plusTage(naechsterSonntag, -2) : plusTage(naechsterSonntag, 5))}`}</p></div>
         ${machbar && html`<div class="handlung">${faellig === "woche" && html`<button type="button" class="leise" onClick=${() => ueberspringe(machbar, "woche")}>Überspringen</button>`}${knopf(faellig === "woche", start(machbar), () => zeige({ art: "woche", id: machbar }))}</div>`}</li>
-      <li><div><b>Quartal ${quartal?.nr ?? planQ.nr}</b><p>${quartal ? "Rückblick, etwa 30 Minuten" : wegeOffen ? `Ziele bis ${planQ.kurz} für ${wege.fertig} von ${wege.von} Jahreszielen` : `Rückblick ab ${formatTag(plusTage(naechstesQ.bis, -6))}`}</p></div>
-        ${wegeOffen && html`<div class="handlung">${knopf(!faellig, "Quartalsziele setzen", () => zeige({ art: "plan", id: wege.offen[0].id, nr: planQ.nr }))}</div>`}
+      <li><div><b>Quartal ${quartal?.nr ?? naechstesQ.nr}</b><p>${quartal ? "Rückblick auf drei Monate, etwa 30 Minuten" : `Rückblick ab ${formatTag(plusTage(naechstesQ.bis, -6))}`}</p></div>
         ${quartal && html`<div class="handlung"><button type="button" class="leise" onClick=${() => ueberspringe(quartal.id, "quartal")}>Überspringen</button>${knopf(true, start(quartal.id), () => zeige({ art: "quartal", id: quartal.id }))}</div>`}</li>
       <li><div><b>Jahr 2027</b><p>${planOffen ? `${plan.fertig} von ${plan.von} Teilen fertig` : "geplant"}</p></div>
-        <div class="handlung">${planOffen ? knopf(!faellig && !wegeOffen, plan.fertig ? "Weiter planen" : "Jahr planen", () => zeige({ art: "jahresplan" })) : knopf(false, "Ansehen", () => zeige({ art: "lesen", id: "2027" }))}</div></li>
+        <div class="handlung">${planOffen ? knopf(!faellig, plan.fertig ? "Weiter planen" : "Jahr planen", () => zeige({ art: "jahresplan" })) : knopf(false, "Ansehen", () => zeige({ art: "lesen", id: "2027" }))}</div></li>
     </ul>
     </div><div>
     ${vorsatz && html`<p class="wort">Das wolltest du anders machen</p><p class="vorsatz">${vorsatz.antworten.anders}</p>`}

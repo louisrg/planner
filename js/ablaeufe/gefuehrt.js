@@ -39,9 +39,3 @@ export function Gefuehrt({ kopf, schritte, start = 0, antworten, merke, fertig, 
 // Zeilen aus Wort und Zahl. leer lässt eine Zeile weg.
 export const Zahlen = ({ zeilen }) => html`<dl class="zahlen">${zeilen.filter(Boolean).map(([wort, zahl, dazu]) => html`<div key=${wort}><dt>${wort}</dt><dd><b>${zahl}</b>${dazu && html` <span>${dazu}</span>`}</dd></div>`)}</dl>`;
 
-// Der Schritt "Wo stehst du?": je Ziel, das er selbst einträgt, eine Zahl.
-export const standSchritt = (ziele, formatZahl) => {
-  const selbst = ziele.filter((z) => z.zaehlweise !== "aufgaben");
-  return selbst.length > 0 && { key: "staende", frage: "Wo stehst du heute?", zeigt: ({ a, setze }) => selbst.map((z) => html`<label class="zahlzeile" key=${z.id}><span>${z.titel}</span>
-    <input class="feld" inputmode="decimal" value=${a.staende?.[z.id] ?? formatZahl(z.aktuell)} onInput=${(e) => setze({ staende: { ...a.staende, [z.id]: e.target.value } })} /><span>${z.einheit}</span></label>`) };
-};

@@ -94,7 +94,8 @@ export function bilanz(woche, aufgaben, tage, profil, wochenDok) {
   return {
     sollMin: summe(wochentage, (d) => verfuegbar(d, profil, wochenDok)),
     fokusMin: summe(meineTage, fokusMin),
-    geplant: meine.filter((a) => a.datum && a.status !== "gestrichen").length + (wochenDok?.hinausgeschoben ?? 0),
+    // Alles, was in der Woche zu tun war, auch To-dos ohne Uhrzeit.
+    geplant: meine.filter((a) => a.status !== "gestrichen").length + (wochenDok?.hinausgeschoben ?? 0),
     erledigt: erledigte.length,
     aktiveTage: aktiv.size,
     handyMinSchnitt: handy.length ? Math.round(summe(handy, (m) => m) / handy.length) : null,

@@ -4,10 +4,10 @@ import { jetzt } from "./uhr.js";
 import { datumKey, nachbarWoche, wochenKey } from "./logik/datum.js";
 
 const FRIST_MS = 10000;
-const ANSICHTEN = ["heute", "kalender", "ziele", "rueckblick", "verlauf", "mehr"];
+const ANSICHTEN = ["heute", "kalender", "ziele", "gewohnheiten", "rueckblick", "verlauf", "mehr"];
 
 // Alles, was sich über eine Seite legt. ablauf: { art, id }, zum Beispiel { art: "woche", id: "2027-W11" }
-export const ZU = { keinBock: null, ziel: null, zielform: null, ablauf: null, jahr: null };
+export const ZU = { keinBock: null, zielform: null, ablauf: null, jahr: null };
 
 const leer = () => ({
   bereit: false,          // alle Abos haben einen bestätigten Stand geliefert
@@ -24,6 +24,8 @@ const leer = () => ({
     gezeigterTag: null,   // im Kalender, null: heute. Seine Woche ist die gezeigte Woche
     entwurf: null,        // der Block, der gerade bearbeitet wird
     zurueck: null,        // { text, schritte } für "Rückgängig"
+    timerKlein: null,     // gestartetAm des Timers, der nur als Zeile über der Seite steht
+    planen: null,         // die Woche, die nach dem Wochenrückblick im Kalender geplant wird
     ...ZU,
   },
 });
