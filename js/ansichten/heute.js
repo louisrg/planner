@@ -6,7 +6,7 @@ import { setzeUi, zeigeAnsicht } from "../store.js";
 import { formatDauer, formatLang, formatSpanne, formatStunden, formatUhr, plusTage, wochenKey, wochentag } from "../logik/datum.js";
 import { aufgabenDesTages } from "../logik/kalender.js";
 import { BEREICHE, zielLage } from "../logik/lage.js";
-import { FOKUS_WAHL, handyLimit, handyzeit, jahresziele, lageWort, quartalszieleIm, todosOhneZeit } from "../logik/planen.js";
+import { FOKUS_WAHL, handyLimit, handyStand, handyzeit, jahresziele, lageWort, quartalszieleIm, todosOhneZeit } from "../logik/planen.js";
 import { fokusMin, restAufgabe } from "../logik/rechnen.js";
 import { Raster } from "../teile/raster.js";
 import { geschafft, streak, vorgesehen } from "../logik/gewohnheit.js";
@@ -92,13 +92,14 @@ function OhneJetzt({ daten, heute, jetztMin, liste, abendOffen }) {
 // Die Internetseite misst nichts. Sie zeigt, was das iPhone gezählt hat, neben dem Limit, das an dem Tag galt.
 function Handyzeit({ daten, heute }) {
   const gestern = plusTage(heute, -1);
-  const tag = handyzeit(daten, heute) != null ? heute : handyzeit(daten, gestern) != null ? gestern : null;
+  const tag = handyzeit(daten, heute, heute) != null ? heute : handyzeit(daten, gestern, heute) != null ? gestern : null;
   if (!tag) return null;
-  const min = handyzeit(daten, tag);
+  const min = handyzeit(daten, tag, heute);
+  const stand = tag === heute ? handyStand(daten, heute)?.um : null;
   const limit = handyLimit(daten.profil, tag);
   const ueber = min > limit;
   const abstand = ueber ? `${formatDauer(min - limit)} über deinem Limit` : tag === heute ? `noch ${formatDauer(limit - min)} bis zu deinem Limit` : `${formatDauer(limit - min)} unter deinem Limit`;
-  return html`<p class=${`handyzeit ${ueber ? "ueber" : ""}`}><span>Handyzeit ${tag === heute ? "heute" : "gestern"}</span><b>${formatStunden(min)}</b><span>${abstand}</span></p>`;
+  return html`<p class=${`handyzeit ${ueber ? "ueber" : ""}`}><span>Handyzeit ${tag === heute ? "heute" : "gestern"}</span><b>${formatStunden(min)}</b><span>${abstand}${stand != null ? `, Stand ${formatUhr(stand)}` : ""}</span></p>`;
 }
 
 // Ein Tipp je Tag. Rechts der Streak, daneben das Eis auf Vorrat.

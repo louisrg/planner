@@ -14,8 +14,8 @@ export function Gewohnheiten({ daten, heute }) {
   const dran = alle.filter((g) => vorgesehen(g, heute) || geschafft(g, heute));
   const neu = () => zeige({ art: "gewohnheit", id: "neu" });
   // Die Handyzeit steht als eigene Zeile dabei, sobald das iPhone etwas gezählt hat: unter dem Limit geblieben oder nicht.
-  const mitHandy = Object.keys(daten.profil.handy?.tage ?? {}).length > 0 || handyzeit(daten, heute) != null;
-  const handyAm = (tag) => (mitHandy && tag <= heute ? handyzeit(daten, tag) : null);
+  const mitHandy = Object.keys(daten.profil.handy?.tage ?? {}).length > 0 || handyzeit(daten, heute, heute) != null;
+  const handyAm = (tag) => (mitHandy && tag <= heute ? handyzeit(daten, tag, heute) : null);
   if (!alle.length && !mitHandy) return html`<section class="gewohnheitenseite" aria-label="Gewohnheiten">
     <h1 class="titel">Gewohnheiten</h1>
     <p class="unter">Noch keine Gewohnheit. Fang mit einer an, so klein, dass sie auch an einem schlechten Tag geht.</p>

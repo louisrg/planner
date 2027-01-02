@@ -68,7 +68,9 @@ export function handyLimit(profil, tag) {
 // Ein Limit in Worten: "30 min", "1 h", "1,5 h".
 export const limitWort = (min) => (min < 60 ? `${min} min` : min % 60 === 0 ? `${min / 60} h` : `${Math.floor(min / 60)},${Math.floor(((min % 60) * 10) / 60)} h`);
 // Die Handyzeit eines Tages in Minuten, wie sie das iPhone gezählt hat. null: keine Angabe.
-export const handyzeit = (daten, tag) => daten.tage?.[tag]?.handyMin ?? daten.profil?.handy?.tage?.[tag] ?? null;
+// Von heute gibt es nur den Zwischenstand, den das iPhone zuletzt gemeldet hat. Am nächsten Tag gilt er nicht mehr.
+export const handyStand = (daten, heute) => (daten.profil?.handy?.heute?.tag === heute ? daten.profil.handy.heute : null);
+export const handyzeit = (daten, tag, heute) => daten.tage?.[tag]?.handyMin ?? daten.profil?.handy?.tage?.[tag] ?? (tag === heute ? handyStand(daten, heute)?.min : null) ?? null;
 // Unter dem Limit geblieben? Genau das Limit zählt noch als geschafft.
 export const handyGeschafft = (min, profil, tag) => min <= handyLimit(profil, tag);
 // So viele Tage in Folge unter dem Limit, bis gestern. Ein Tag ohne Angabe beendet die Reihe.
